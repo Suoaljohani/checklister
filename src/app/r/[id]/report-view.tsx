@@ -7,6 +7,7 @@ import { CalendarDays, Download, ExternalLink, FileText, LoaderCircle, RefreshCw
 import { HospitalBadge } from "@/components/brand";
 import { Icon } from "@/components/icon";
 import { ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import { addPhotos, needsPhotos } from "@/lib/load-records";
 import { currentMonth, zoned } from "@/lib/utils";
 
 type Data = ReportInput & { generated_at: string };
@@ -32,6 +33,13 @@ export function ReportView() {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || "Could not load the report");
+        // Photos come one record at a time (a month of them is too big for one response).
+        const targets = needsPhotos(j.checklist, j.rows);
+        if (targets.length)
+          j.rows = await addPhotos(j.rows, targets, async (sub) => {
+            const pr = await fetch(`/api/public/report/${encodeURIComponent(id)}/photos?${new URLSearchParams({ t: token, sub })}`);
+            return pr.ok ? ((await pr.json()).photos ?? {}) : {};
+          });
         if (live) {
           setPngs([]);
           setPdf(null);

@@ -16,6 +16,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/admin/[entit
       from: p.get("from") || undefined,
       to: p.get("to") || undefined,
       withSignature: p.get("signatures") === "1",
+      withPhotos: p.get("photos") === "1",
       limit: Number(p.get("limit")) || 2000,
     });
     return Response.json(rows);

@@ -7,6 +7,7 @@ import { PAGE, ReportPage, reportPages, type ReportInput } from "@/components/pa
 import { EASE } from "@/components/motion";
 import type { Checklist, Department, Settings, Submission } from "@/lib/types";
 import { currentMonth, monthRange } from "@/lib/utils";
+import { addPhotos, adminPhotos, loadRecords, needsPhotos } from "@/lib/load-records";
 import { useToast } from "../admin-shell";
 import { PageTitle, useData } from "../use-data";
 
@@ -25,11 +26,33 @@ export default function ReportsPage() {
 
   const chkId = picked || checklists?.[0]?.id || "";
   const range = monthRange(month || currentMonth());
-  const { data: subs } = useData<Submission[]>(
-    chkId ? `/api/admin/submissions?signatures=1&checklist=${chkId}&from=${range.from}&to=${range.to}` : null,
-  );
-
   const checklist = checklists?.find((c) => c.id === chkId);
+  const [subs, setSubs] = useState<Submission[] | null>(null);
+  const [loadErr, setLoadErr] = useState("");
+  const [photoProgress, setPhotoProgress] = useState("");
+
+  // Records in slices, then photos one record at a time (a month of DLC photos is far too big for one request).
+  useEffect(() => {
+    if (!chkId || !checklist) return;
+    let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when the checklist or month changes
+    setSubs(null);
+    setLoadErr("");
+    setPhotoProgress("");
+    (async () => {
+      const rows = await loadRecords(chkId, range.from, range.to);
+      if (!live) return;
+      setSubs(rows);
+      const targets = needsPhotos(checklist, rows);
+      if (!targets.length) return;
+      const full = await addPhotos(rows, targets, adminPhotos, (d, t) => live && setPhotoProgress(d < t ? `Loading photos ${d}/${t}…` : ""));
+      if (live) setSubs(full);
+    })().catch((e) => live && setLoadErr((e as Error).message));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the checklist or month changes
+  }, [chkId, range.from, range.to, checklist?.id]);
   const input: ReportInput | null = useMemo(
     () =>
       checklist && settings && subs
@@ -91,14 +114,20 @@ export default function ReportsPage() {
           <input type="month" className="field sm" value={month} onChange={(e) => setMonth(e.target.value)} />
         </div>
         <div className="grid grid-cols-3 gap-2">
-          <ExportBtn onClick={() => run("pdf")} busy={busy === "pdf"} disabled={!input || !!busy} icon={<FileText className="h-4 w-4" />} label="PDF" tint="#E0475B" />
+          <ExportBtn onClick={() => run("pdf")} busy={busy === "pdf"} disabled={!input || !!busy || !!photoProgress} icon={<FileText className="h-4 w-4" />} label="PDF" tint="#E0475B" />
           <ExportBtn onClick={() => run("xlsx")} busy={busy === "xlsx"} disabled={!input || !!busy} icon={<FileSpreadsheet className="h-4 w-4" />} label="Excel" tint="#04A67A" />
           <ExportBtn onClick={() => run("docx")} busy={busy === "docx"} disabled={!input || !!busy} icon={<FileType2 className="h-4 w-4" />} label="Word" tint="#1691D0" />
         </div>
       </div>
 
       <p className="mb-3 px-1 text-[13px] text-ink-3">
-        {input ? `${input.rows.length} record${input.rows.length === 1 ? "" : "s"} · ${pages.length} page${pages.length === 1 ? "" : "s"} · preview of the PDF` : "Loading…"}
+        {loadErr ? (
+          <span className="text-danger">Could not load this month: {loadErr}</span>
+        ) : input ? (
+          `${input.rows.length} record${input.rows.length === 1 ? "" : "s"} · ${pages.length} page${pages.length === 1 ? "" : "s"} · preview of the PDF${photoProgress ? ` · ${photoProgress}` : ""}`
+        ) : (
+          "Loading…"
+        )}
       </p>
 
       <div ref={wrapRef} className="flex flex-col items-center gap-5">

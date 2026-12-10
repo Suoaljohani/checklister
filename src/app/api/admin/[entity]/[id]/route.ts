@@ -38,3 +38,13 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/admin/[e
   await store().remove(entity, id);
   return Response.json({ ok: true });
 }
+
+/** One full record, with signature and photos (lists leave photos out to stay small and fast). */
+export async function GET(_req: NextRequest, ctx: RouteContext<"/api/admin/[entity]/[id]">) {
+  if (!(await isAdmin())) return unauthorized();
+  const { entity, id } = await ctx.params;
+  if (entity !== "submissions") return Response.json({ error: "Not found" }, { status: 404 });
+  const row = await store().get("submissions", id);
+  if (!row) return Response.json({ error: "Not found" }, { status: 404 });
+  return Response.json(row);
+}

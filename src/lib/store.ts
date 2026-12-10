@@ -14,6 +14,8 @@ export type SubmissionQuery = {
   from?: string;
   to?: string;
   withSignature?: boolean;
+  /** Photos are heavy (DLC print-outs): only include them when asked for. */
+  withPhotos?: boolean;
   limit?: number;
 };
 
@@ -193,7 +195,7 @@ class FileStore implements Store {
       )
       .sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
       .slice(0, q.limit ?? 5000);
-    return q.withSignature ? rows : rows.map((r) => ({ ...r, signature: "", photos: {} }));
+    return rows.map((r) => ({ ...r, signature: q.withSignature ? r.signature : "", photos: q.withPhotos ? (r.photos ?? {}) : {} }));
   }
   async getSettings() {
     const db = await this.read();
