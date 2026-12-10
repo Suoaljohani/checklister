@@ -45,6 +45,8 @@ export default function ReportsPage() {
       setSubs(rows);
       const targets = needsPhotos(checklist, rows);
       if (!targets.length) return;
+      // Block the PDF button from the start, not only once the first photo has arrived.
+      setPhotoProgress(`Loading photos 0/${targets.length}…`);
       const full = await addPhotos(rows, targets, adminPhotos, (d, t) => live && setPhotoProgress(d < t ? `Loading photos ${d}/${t}…` : ""));
       if (live) setSubs(full);
     })().catch((e) => live && setLoadErr((e as Error).message));
