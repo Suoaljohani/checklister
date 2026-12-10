@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CircleAlert, Pencil, Search, Trash2 } from "lucide-react";
+import { Camera, CircleAlert, Pencil, Search, Trash2 } from "lucide-react";
 import { Modal } from "@/components/modal";
 import type { Checklist, FieldValue, Submission } from "@/lib/types";
 import { currentMonth, cx, formatValue, isOutOfRange, monthRange, recordShift, zoned } from "@/lib/utils";
+import { adminPhotos } from "@/lib/load-records";
 import { useToast } from "../admin-shell";
 import { api, PageTitle, useData } from "../use-data";
 
@@ -17,7 +18,8 @@ export default function RecordsPage() {
   const [q, setQ] = useState("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const range = month ? monthRange(month) : null;
-  const url = `/api/admin/submissions?signatures=1${chk ? `&checklist=${chk}` : ""}${range ? `&from=${range.from}&to=${range.to}` : ""}`;
+  // Signatures (~30 KB each) only for one checklist at a time; photos are opened one record at a time.
+  const url = `/api/admin/submissions?${chk ? `signatures=1&checklist=${chk}` : "signatures=0"}${range ? `&from=${range.from}&to=${range.to}` : ""}`;
   const { data, reload, setData } = useData<Submission[]>(url, 15000);
   const [edit, setEdit] = useState<Submission | null>(null);
   const [photo, setPhoto] = useState<{ src: string; title: string } | null>(null);
@@ -102,15 +104,21 @@ export default function RecordsPage() {
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">
                           {c && <Readings c={c} r={r} />}
-                          {r.photos &&
-                            Object.entries(r.photos).map(([k, src]) => (
+                          {c?.fields
+                            .filter((f) => f.photo && r.values[f.key] === true)
+                            .map((f) => (
                               <button
-                                key={k}
-                                onClick={() => setPhoto({ src, title: `${c?.fields.find((f) => f.key === k)?.label_en ?? "Photo"} · ${r.employee_name} · ${z.date} ${z.time}` })}
+                                key={f.key}
+                                className="btn btn-ghost btn-sm h-8 gap-1 px-2 text-[12px]"
+                                onClick={async () => {
+                                  const title = `${f.label_en} · ${r.employee_name} · ${z.date} ${z.time}`;
+                                  setPhoto({ src: "", title });
+                                  const src = (await adminPhotos(r.id).catch(() => ({}) as Record<string, string>))[f.key] ?? "";
+                                  setPhoto((p) => (p && p.title === title ? { src: src || "missing", title } : p));
+                                }}
                                 aria-label="View photo"
                               >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={src} alt="Attached photo" className="h-9 w-9 rounded-md object-cover ring-1 ring-white/20" />
+                                <Camera className="h-3.5 w-3.5" /> Photo
                               </button>
                             ))}
                           {r.flagged && <CircleAlert className="h-4 w-4 text-danger" aria-label="Out of range" />}
@@ -126,7 +134,7 @@ export default function RecordsPage() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={r.signature} alt={`Signature of ${r.employee_name}`} className="h-9 w-24 rounded-md bg-white/90 object-contain" />
                         ) : (
-                          "—"
+                          <span className="text-[12px] text-ink-3">{chk ? "—" : "Signed · pick a checklist to view"}</span>
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
@@ -149,8 +157,15 @@ export default function RecordsPage() {
       </div>
 
       <Modal open={!!photo} onClose={() => setPhoto(null)} title={photo?.title ?? ""} wide>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo && <img src={photo.src} alt="Attached photo" className="mx-auto max-h-[70vh] w-auto rounded-xl" />}
+        {photo &&
+          (photo.src === "" ? (
+            <p className="p-10 text-center text-ink-3">Loading photo…</p>
+          ) : photo.src === "missing" ? (
+            <p className="p-10 text-center text-ink-3">No photo found for this record.</p>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo.src} alt="Attached photo" className="mx-auto max-h-[70vh] w-auto rounded-xl" />
+          ))}
       </Modal>
 
       <EditRecord
