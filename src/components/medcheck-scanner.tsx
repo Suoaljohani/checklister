@@ -2,6 +2,7 @@
 import {useEffect,useId,useRef,useState} from "react";
 import type {Html5Qrcode} from "html5-qrcode";
 import Image from "next/image";
+import {FULL,imageVariant,type Crop} from "@/lib/medcheck-image";
 type Attempt = "reading" | "failed" | "cancelled";
 
 export function MedcheckScanner({onScan,onAttempt,testImage=false}:{onScan:(value:string)=>void;onAttempt?:(state:Attempt)=>void;testImage?:boolean}){
@@ -11,7 +12,10 @@ export function MedcheckScanner({onScan,onAttempt,testImage=false}:{onScan:(valu
  const [state,setState]=useState<"idle"|"starting"|"live"|"photo"|"stopping">("idle");
  const [error,setError]=useState(""),[result,setResult]=useState(""),[photoUrl,setPhotoUrl]=useState(""),[photoName,setPhotoName]=useState("");
  const photoRef=useRef("");
- function resetPhoto(){if(photoRef.current)URL.revokeObjectURL(photoRef.current);photoRef.current="";setPhotoUrl("");setPhotoName("");}
+ const [zoom,setZoom]=useState(2),[cx,setCx]=useState(.5),[cy,setCy]=useState(.5),[imageBusy,setImageBusy]=useState(false);
+ const [progress,setProgress]=useState("");
+ const crop:Crop={x:Math.min(1-1/zoom,Math.max(0,cx-.5/zoom)),y:Math.min(1-1/zoom,Math.max(0,cy-.5/zoom)),w:1/zoom,h:1/zoom};
+ function resetPhoto(){if(photoRef.current)URL.revokeObjectURL(photoRef.current);photoRef.current="";setPhotoUrl("");setPhotoName("");setProgress("");setZoom(2);setCx(.5);setCy(.5);}
  const callback=useRef(onScan);useEffect(()=>{callback.current=onScan},[onScan]);
  async function release(){
   const r=reader.current;if(!r)return;
@@ -33,7 +37,7 @@ export function MedcheckScanner({onScan,onAttempt,testImage=false}:{onScan:(valu
   accepted.current=true;setState("stopping");
   await release();locked.current=false;
   if(!mounted.current)return;
-  setResult(raw);setState("idle");callback.current(raw);
+  setProgress("");setResult(raw);setState("idle");callback.current(raw);
  }
  async function start(){
   if(locked.current)return;locked.current=true;accepted.current=false;setError("");setResult("");resetPhoto();setState("starting");onAttempt?.("reading");
@@ -53,18 +57,32 @@ export function MedcheckScanner({onScan,onAttempt,testImage=false}:{onScan:(valu
   try{
    if(file.size>20*1024*1024)throw Error("Photo too large");
    const objectUrl=URL.createObjectURL(file);photoRef.current=objectUrl;setPhotoUrl(objectUrl);setPhotoName(file.name||"Camera photo");
-   const r=await init();let raw:string;
-   try{raw=await r.scanFile(file,false)}catch{
-    // Try a locally normalized image when the original is very large or not in a common format.
+   setProgress("Original image / الصورة الأصلية");
+   let raw:string;
+   try{raw=await decodeFile(file)}catch{
     const img=new window.Image();img.src=objectUrl;await img.decode();
-    const scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));
-    const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
-    const ctx=canvas.getContext("2d");if(!ctx)throw Error("Image unavailable");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
-    const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Image conversion failed")),"image/png"));
-    await release();const retry=await init();raw=await retry.scanFile(new File([blob],"normalized.png",{type:"image/png"}),false);
+    raw=await decodeVariants(img,[{c:FULL,e:false,r:0},{c:FULL,e:true,r:0},{c:FULL,e:true,r:90}]);
    }
    await finish(raw);
   }catch{await release();locked.current=false;if(mounted.current){setState("idle");onAttempt?.("failed");setError("لم تتم قراءة الباركود من الصورة. صوري الرمز كاملًا بإضاءة جيدة أو اختاري صورة JPG/PNG واضحة. / No barcode read. Try a clear JPG or PNG.")}}
+ }
+ async function decodeFile(file:File){await release();const r=await init();return r.scanFile(file,false)}
+ async function decodeVariants(img:HTMLImageElement,variants:{c:Crop;e:boolean;r:number}[]){
+  for(let i=0;i<variants.length;i++){
+   if(!mounted.current)throw Error("closed");
+   const v=variants[i];setProgress("Enhancement "+(i+1)+"/"+variants.length+" / تحسين الصورة");
+   try{return await decodeFile(await imageVariant(img,v.c,v.e,v.r))}catch{/* next variant */}
+  }
+  throw Error("No code read");
+ }
+ async function retryCrop(){
+  if(locked.current||!photoRef.current)return;
+  locked.current=true;accepted.current=false;setError("");setResult("");setState("photo");setImageBusy(true);onAttempt?.("reading");
+  try{const img=new window.Image();img.src=photoRef.current;await img.decode();
+   const raw=await decodeVariants(img,[{c:crop,e:false,r:0},{c:crop,e:true,r:0},{c:crop,e:true,r:90},{c:crop,e:true,r:180}]);
+   await finish(raw);
+  }catch{await release();locked.current=false;if(mounted.current){setState("idle");onAttempt?.("failed");setError("تعذر قراءة الجزء المحدد. حددي الرمز كاملًا مع هامش أبيض أو أعيدي التصوير بإضاءة جيدة. / Include the entire code and its border.")}}
+  finally{if(mounted.current)setImageBusy(false)}
  }
  async function tryImage(){
   if(locked.current)return;
@@ -80,8 +98,8 @@ export function MedcheckScanner({onScan,onAttempt,testImage=false}:{onScan:(valu
     <label className="btn btn-ghost cursor-pointer text-center" aria-disabled={state!=="idle"}>Upload / رفع صورة<input type="file" accept="image/*" className="sr-only" disabled={state!=="idle"} onChange={e=>{const f=e.target.files?.[0];e.target.value="";void photo(f)}}/></label>
   </div>
   {testImage&&<button type="button" className="btn btn-ghost w-full" disabled={state!=="idle"} onClick={()=>void tryImage()}>Test image decoding / اختبار قراءة صورة تلقائيًا</button>}
-  {photoUrl&&<div className="rounded-xl border border-white/15 p-3 space-y-2"><p className="font-semibold" dir="rtl">الصورة المختارة (معاينة مؤقتة)</p><Image unoptimized src={photoUrl} width={240} height={180} alt="Selected barcode photo" className="mx-auto max-h-44 w-auto max-w-full object-contain rounded-lg"/><p className="text-xs break-all">{photoName}</p><p className="text-xs text-ink-2" dir="rtl">تُقرأ داخل جهازك فقط ولا تُرفع أو تُحفظ في قاعدة البيانات.</p></div>}
-  {state==="photo"&&<p role="status" className="text-sky font-semibold">Reading barcode… / جاري تحليل الصورة وقراءة الباركود</p>}
+  {photoUrl&&<div className="rounded-xl border border-white/15 p-3 space-y-2"><p className="font-semibold" dir="rtl">الصورة المختارة (معاينة مؤقتة)</p><div className="relative mx-auto w-fit max-w-full overflow-hidden rounded-lg"><Image unoptimized src={photoUrl} width={360} height={360} alt="Selected barcode photo" className="block h-auto max-h-96 w-auto max-w-full object-contain"/><div aria-hidden="true" className="pointer-events-none absolute border-2 border-yellow-300" style={{left:(crop.x*100)+"%",top:(crop.y*100)+"%",width:(crop.w*100)+"%",height:(crop.h*100)+"%",boxShadow:"0 0 0 200px rgba(0,0,0,.28)"}}/></div><div className="space-y-2"><p className="text-sm" dir="rtl">حددي الباركود داخل الإطار الأصفر لإعادة القراءة.</p><label className="block text-xs">Zoom / التكبير<input className="block w-full" type="range" min="1" max="6" step=".5" value={zoom} disabled={state!=="idle"} onChange={e=>setZoom(Number(e.target.value))}/></label><label className="block text-xs">Horizontal / أفقي<input className="block w-full" type="range" min="0" max="1" step=".025" value={cx} disabled={state!=="idle"} onChange={e=>setCx(Number(e.target.value))}/></label><label className="block text-xs">Vertical / عمودي<input className="block w-full" type="range" min="0" max="1" step=".025" value={cy} disabled={state!=="idle"} onChange={e=>setCy(Number(e.target.value))}/></label><button type="button" className="btn btn-primary w-full" disabled={state!=="idle"||imageBusy} onClick={()=>void retryCrop()}>Enhance &amp; scan crop / تحسين وقراءة الجزء المحدد</button></div><p className="text-xs break-all">{photoName}</p><p className="text-xs text-ink-2" dir="rtl">تُقرأ داخل جهازك فقط ولا تُرفع أو تُحفظ في قاعدة البيانات.</p></div>}
+  {state==="photo"&&<p role="status" className="text-sky font-semibold">Reading barcode… / جاري تحليل الصورة وقراءة الباركود {progress}</p>}
   {result&&<div role="status" className="rounded-xl border border-emerald-400/60 p-3"><p className="font-semibold text-emerald-300">✓ Barcode read / تمت قراءة الباركود</p><p className="break-all"><bdi>{result}</bdi></p><p className="text-sm text-ink-2">See lookup result below / نتيجة البحث بالأسفل</p></div>}
   {error&&<div role="alert" className="rounded-xl border border-amber-400/60 p-3 text-warn"><p className="font-semibold">لم يكتمل المسح / Scan unsuccessful</p><p className="text-sm">{error}</p><p className="text-sm">لم تُسجّل أي بيانات دوائية / No medication data was saved.</p></div>}
  </div>

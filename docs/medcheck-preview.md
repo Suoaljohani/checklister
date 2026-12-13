@@ -11,3 +11,5 @@ The two NEXT_PUBLIC_MEDCHECK flags are enabled only in the smart-ed-medcheck pre
 Camera update: pinned html5-qrcode 2.3.8 with browser-independent decoding, live camera and local image scanning, synthetic QR fixture. Native iOS camera permissions and actual GS1 packaging remain to be tested on device. No image is uploaded to a server.
 
 Image feedback update: local temporary thumbnail, explicit decoding status, stale lookup suppression on failed attempts, result scroll, synthetic image-decoding test button and normalized PNG retry. Actual device decoding still requires testing. No photos are uploaded or persisted in staff mode.
+
+Image enhancement update: automatic contrast stretch and rotation retries; adjustable crop with preview and selected-region decoding. Real medicine DataMatrix decoding requires on-device validation.

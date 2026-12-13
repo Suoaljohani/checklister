@@ -130,7 +130,7 @@ export function HomeView() {
               <Link href="/medication" className="glass glass-hover sheen focus-ring flex h-full flex-col items-center gap-3 px-3 py-5 text-center">
                 <Pill className="h-9 w-9 text-sky" strokeWidth={1.5} />
                 <span><span className="block text-[17px] font-semibold" dir="rtl">الأدوية</span><span className="mt-0.5 block text-[13px] text-ink-3">Medication</span></span>
-                <span className="text-[12px] text-ink-2">Scan &amp; reference · مسح واستعلام</span>
+                <span className="text-[12px] text-ink-2">Drug library &amp; expiry check · المكتبة الدوائية وفحص الصلاحية</span>
               </Link>
             </Rise>
           )}
