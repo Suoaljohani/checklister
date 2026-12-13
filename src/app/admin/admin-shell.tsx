@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   Users,
   Clapperboard,
+  Pill,
 } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { EASE } from "@/components/motion";
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/admin/departments", label: "Departments", short: "Depts", icon: Building2 },
   { href: "/admin/staff", label: "Staff", icon: Users },
   { href: "/admin/news", label: "News", icon: Clapperboard },
+  ...(process.env.NEXT_PUBLIC_MEDCHECK_ENABLED === "true" ? [{ href: "/admin/medication", label: "Medication", short: "Meds", icon: Pill }] : []),
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 

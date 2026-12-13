@@ -3,7 +3,7 @@
 import { NewsButton } from "@/components/news-button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ChevronLeft, ClipboardList, UserRound } from "lucide-react";
+import { ChevronLeft, ClipboardList, UserRound, Pill } from "lucide-react";
 import { HospitalBadge, Wordmark } from "@/components/brand";
 import { LiveClock } from "@/components/clock";
 import { Icon } from "@/components/icon";
@@ -125,6 +125,15 @@ export function HomeView() {
                   </Link>
                 </Rise>
               ))}
+          {process.env.NEXT_PUBLIC_MEDCHECK_ENABLED === "true" && (
+            <Rise i={6 + (deps?.length ?? 0)}>
+              <Link href="/medication" className="glass glass-hover sheen focus-ring flex h-full flex-col items-center gap-3 px-3 py-5 text-center">
+                <Pill className="h-9 w-9 text-sky" strokeWidth={1.5} />
+                <span><span className="block text-[17px] font-semibold" dir="rtl">الأدوية</span><span className="mt-0.5 block text-[13px] text-ink-3">Medication</span></span>
+                <span className="text-[12px] text-ink-2">Scan &amp; reference · مسح واستعلام</span>
+              </Link>
+            </Rise>
+          )}
         </div>
         {deps?.length === 0 && <p className="glass p-6 text-ink-2">No departments yet. An admin can add them from the dashboard.</p>}
       </section>
