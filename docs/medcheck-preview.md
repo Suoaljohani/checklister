@@ -17,3 +17,27 @@ Image enhancement update: automatic contrast stretch and rotation retries; adjus
 OCR draft: Tesseract 6.0.1 pinned, same-origin packaged worker/core, language resources downloaded on demand, English/Arabic text is unverified and must be reviewed. Admin draft photo field is private; schema not applied. The demo OCR tool cannot save any data. Actual device OCR, storage permissions, and persistence remain unverified. PDF export and audit remain pending.
 
 Device feedback iteration: automatic overlapping barcode crops, higher-resolution live camera request, explicit no-code timeout, capture-frame fallback, separate synthetic QR and ECC200 DataMatrix image fixtures, and OCR crop/language selection with unverified confidence. Neither successful builds nor unit tests certify actual medicine scans. Clinical registration remains disabled in demo.
+
+## Integration update (13 Dec 2026)
+Medication module connected to the isolated `smart-ed-medication` Supabase project (server-side service key, preview branch only). Added:
+- **Access rules.** Staff read the approved library only, signed in with their own staff account (no shift check, no compliance statistics); quantities, locations and package photos are never sent to staff. All writes, photos, alerts and audit history need the admin (head nurse) session.
+- **Private package photos.** JPEG only, stored with the medication, served only to the admin session (`no-store`, `nosniff`); the list never carries photo bytes.
+- **Configurable expiry alerts.** Urgent/near/monitor days in Admin → Medication (1–730, urgent < near < monitor), used by staff and admin views and reports.
+- **PDF expiry report.** A4 landscape, sorted by days left, urgent/near rows highlighted, Arabic names kept.
+- **Audit history.** Append-only `medcheck_audit` table: create/update/delete with changed fields, never photo bytes. Run `docs/medcheck-audit.sql` once in the medication project; until then saves still work and report `audit:false`.
+- **GS1 fix.** html5-qrcode returns GS1 DataMatrix with a leading FNC1 separator (`\x1d01…`); the parser now strips it (and `]d2`/`]Q3`/`]C1`), so GTIN, expiry (17) and lot (10) are read, including codes with a serial (21). Day `00` expiry is not auto-filled.
+
+### Tests run
+- Unit: `npm run test:medcheck` (12 tests).
+- API integration: `tests/medcheck-api.integration.mjs` — 62 checks against a local server and the test medication project (auth, role separation, validation, create/edit/delete, persistence, photo keep/replace/remove, duplicate barcode, alerts, cleanup).
+- Browser (headless Chromium, iPhone 14 and iPad Pro 11 viewports): staff sign-in and photo scan of a rotated GS1 DataMatrix, admin scan-to-draft, PDF download, no page errors.
+- Synthetic GS1 DataMatrix decode: 8/8 images (clean, rotated, small in frame, low contrast).
+- Checklist regression: department/checklist create, staff submission, validation, admin records and stats.
+
+### Still required before any release
+Real medicine packs on iPhone/iPad (camera and photo), OCR review on real labels, pharmacy/IPC review of clinical content, removal of synthetic records and test controls, and the head nurse's written approval. Production remains untouched.
+
+### Preview activation (isolated, preview branch only)
+1. In the `smart-ed-medication` SQL editor run the checklist schema (`supabase/setup.sql` with a **preview-only** CHK_DB_SECRET hash, never the production one) and `docs/medcheck-audit.sql`.
+2. For Git branch `smart-ed-medcheck` (Preview only) set: `SUPABASE_URL`, `SUPABASE_KEY` (server-side), new `CHK_DB_SECRET`, new `SESSION_SECRET`, new `ADMIN_PASSWORD`. These override the shared Preview values, so the preview never reads production checklist records or accepts production sessions.
+3. Set `NEXT_PUBLIC_MEDCHECK_DEMO=false` for the branch, redeploy, create dummy staff accounts in Admin → Staff, then run the integration test against the preview URL.

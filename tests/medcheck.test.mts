@@ -16,3 +16,37 @@ test("contrast preserves alpha and orders dark and light pixels",()=>{const a=ne
 
 import {scanRegions} from "../src/lib/medcheck-image.ts";
 test("automatic scan crops cover all corners and stay in bounds",()=>{const crops=scanRegions();for(const c of crops){assert.ok(c.x>=0&&c.y>=0&&c.x+c.w<=1.000001&&c.y+c.h<=1.000001)}for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]])assert.ok(crops.slice(1).some(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h))});
+
+import {normalizeAlerts,expiryLevel,expiryStatus,needsAttention,medicationChanges,DEFAULT_ALERTS} from "../src/lib/medcheck.ts";
+test("alert thresholds: defaults, custom levels and rejected settings",()=>{
+ assert.deepEqual(normalizeAlerts(undefined),DEFAULT_ALERTS);
+ assert.deepEqual(normalizeAlerts({urgent:30,near:10,monitor:90}),DEFAULT_ALERTS);
+ assert.deepEqual(normalizeAlerts({urgent:0,near:10,monitor:90}),DEFAULT_ALERTS);
+ assert.deepEqual(normalizeAlerts({urgent:2.5,near:10,monitor:90}),DEFAULT_ALERTS);
+ const a=normalizeAlerts({urgent:14,near:60,monitor:180});assert.deepEqual(a,{urgent:14,near:60,monitor:180});
+ assert.equal(expiryLevel("2026-12-24",DEFAULT_ALERTS,now),"near");
+ assert.equal(expiryLevel("2026-12-24",a,now),"urgent");
+ assert.equal(expiryLevel("2027-03-01",a,now),"monitor");
+ assert.equal(expiryLevel("2026-12-13",a,now),"expired");
+ assert.equal(expiryLevel("2026-12-14",a,now),"today");
+ assert.equal(expiryStatus("2027-12-31",a,now),"Valid / ساري");
+ assert.equal(needsAttention("2027-02-01",a,now),true);
+ assert.equal(needsAttention("2027-02-01",DEFAULT_ALERTS,now),false);
+});
+test("audit summary lists changed fields and never copies the photo",()=>{
+ const m=demoMedication(now);
+ const created=medicationChanges(null,{...m,package_photo:"data:image/jpeg;base64,AAAA"});
+ assert.equal(created.package_photo,"attached");assert.equal(JSON.stringify(created).includes("base64"),false);
+ const edited=medicationChanges(m,{...m,approved:true,batches:m.batches.slice(1)});
+ assert.deepEqual(Object.keys(edited).sort(),["approved","batches"]);
+ assert.deepEqual(edited.approved,{from:false,to:true});
+ assert.deepEqual(medicationChanges(m,{...m,package_photo:undefined}),{});
+ assert.deepEqual(medicationChanges({...m,package_photo:"data:image/jpeg;base64,AAAA"},{...m,package_photo:""}),{package_photo:"removed"});
+});
+test("GS1 DataMatrix as decoded by html5-qrcode: leading FNC1 separator and serial number",()=>{
+ assert.deepEqual(parseScan("\x1d01099900000000121727123110ABC123"),{barcode:"09990000000012",expiry:"2027-12-31",lot:"ABC123"});
+ assert.deepEqual(parseScan("\x1d010999000000001210LOT-9X\x1d17280630"),{barcode:"09990000000012",expiry:"2028-06-30",lot:"LOT-9X"});
+ assert.deepEqual(parseScan("\x1d010999000000002921SN0000123456\x1d1727091510B2024"),{barcode:"09990000000029",expiry:"2027-09-15",lot:"B2024"});
+ assert.deepEqual(parseScan("]d2\x1d0109990000000012"),{barcode:"09990000000012"});
+ assert.deepEqual(parseScan("\x1d01099900000000121727010010D00"),{barcode:"09990000000012",lot:"D00"});
+});

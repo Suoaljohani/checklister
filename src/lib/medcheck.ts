@@ -18,16 +18,47 @@ export function daysLeft(expiry: string, now = new Date()): number | null {
  const p = (k:string)=>today.find(x=>x.type===k)?.value ?? "";
  return Math.round((date.getTime()-Date.parse(p("year")+"-"+p("month")+"-"+p("day")+"T00:00:00Z"))/86400000);
 }
-export function expiryStatus(expiry: string) {
- const d=daysLeft(expiry);
- return d===null?"Unknown / غير معروف":d<0?"Expired / منتهي":d===0?"Expires today / ينتهي اليوم":d<=7?"Urgent / عاجل":d<=30?"Near expiry / قريب الانتهاء":d<=90?"Monitor / متابعة":"Valid / ساري";
+/** Days before expiry at which each alert level starts. Set by the head nurse in Medication Admin. */
+export type AlertDays = { urgent: number; near: number; monitor: number };
+export const DEFAULT_ALERTS: AlertDays = { urgent: 7, near: 30, monitor: 90 };
+/** Whole days 1–730, strictly increasing: urgent < near < monitor. Anything else falls back to the defaults. */
+export function normalizeAlerts(v: unknown): AlertDays {
+ const o=(v&&typeof v==="object"?v:{}) as Record<string,unknown>;
+ const a={urgent:Number(o.urgent),near:Number(o.near),monitor:Number(o.monitor)};
+ const ok=Object.values(a).every(n=>Number.isInteger(n)&&n>=1&&n<=730)&&a.urgent<a.near&&a.near<a.monitor;
+ return ok?a:{...DEFAULT_ALERTS};
+}
+export type ExpiryLevel = "unknown"|"expired"|"today"|"urgent"|"near"|"monitor"|"valid";
+export function expiryLevel(expiry: string, alerts: AlertDays = DEFAULT_ALERTS, now = new Date()): ExpiryLevel {
+ const d=daysLeft(expiry,now);
+ return d===null?"unknown":d<0?"expired":d===0?"today":d<=alerts.urgent?"urgent":d<=alerts.near?"near":d<=alerts.monitor?"monitor":"valid";
+}
+const LEVEL_LABEL: Record<ExpiryLevel,string> = {unknown:"Unknown / غير معروف",expired:"Expired / منتهي",today:"Expires today / ينتهي اليوم",urgent:"Urgent / عاجل",near:"Near expiry / قريب الانتهاء",monitor:"Monitor / متابعة",valid:"Valid / ساري"};
+export function expiryStatus(expiry: string, alerts: AlertDays = DEFAULT_ALERTS, now = new Date()) {
+ return LEVEL_LABEL[expiryLevel(expiry,alerts,now)];
+}
+/** A batch needs attention when it is expired or inside the "near expiry" window. */
+export function needsAttention(expiry: string, alerts: AlertDays = DEFAULT_ALERTS, now = new Date()) {
+ const d=daysLeft(expiry,now);return d!==null&&d<=alerts.near;
+}
+/** Audit summary: which fields changed. Photos and stock are summarised, never copied into the log. */
+export function medicationChanges(before: Partial<Medication>|null, after: Partial<Medication>): Record<string,unknown> {
+ const out:Record<string,unknown>={};
+ const keys=["name","name_ar","brand","strength","barcode","indications","route","preparation","storage","after_opening","precautions","reference","high_alert","lasa","approved"] as const;
+ for(const k of keys)if((before?.[k]??null)!==(after[k]??null))out[k]=before?{from:before[k]??null,to:after[k]??null}:after[k];
+ if(after.package_photo!==undefined&&(before?.package_photo??"")!==after.package_photo)out.package_photo=after.package_photo?"attached":"removed";
+ const sig=(m:Partial<Medication>|null)=>JSON.stringify((m?.batches??[]).map(b=>[b.lot,b.expiry,b.quantity,b.location]));
+ if(sig(before)!==sig(after))out.batches={count:after.batches?.length??0,lots:(after.batches??[]).map(b=>b.lot+" "+b.expiry+" ×"+b.quantity)};
+ return out;
 }
 export function publicMedication(m: Medication): PublicMedication {
  return {id:m.id,name:m.name,name_ar:m.name_ar,brand:m.brand,strength:m.strength,barcode:m.barcode,indications:m.indications,route:m.route,preparation:m.preparation,storage:m.storage,after_opening:m.after_opening,precautions:m.precautions,reference:m.reference,high_alert:m.high_alert,lasa:m.lasa,approved:m.approved,updated_at:m.updated_at,batches:m.batches.map(b=>({lot:b.lot,expiry:b.expiry}))};
 }
 // Recognize only supported, unambiguous GS1 elements. Never infer missing expiry or lot.
 export function parseScan(input:string): {barcode:string;lot?:string;expiry?:string} {
- const raw=input.trim().replace(/^\]d2/,"");
+ // Scanners may prefix a symbology identifier (]d2 DataMatrix, ]Q3 QR, ]C1 GS1-128) and/or the leading
+ // FNC1 as a group separator (\x1d); html5-qrcode returns "\x1d01…" for GS1 DataMatrix.
+ const raw=input.trim().replace(/^\](?:d2|Q3|C1|e0)/,"").replace(/^\x1d+|\x1d+$/g,"");
  const parent=raw.match(/^\(01\)(\d{14})(?=\(|$)/);
  const gs=raw.match(/^01(\d{14})/);
  if(!parent&&!gs) return {barcode:raw};
