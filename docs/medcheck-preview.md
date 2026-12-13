@@ -7,3 +7,5 @@ Build, browser and database tests have not been run. Native BarcodeDetector is n
 
 ## Read-only trial
 The two NEXT_PUBLIC_MEDCHECK flags are enabled only in the smart-ed-medcheck preview branch; MEDCHECK_DEMO returns synthetic records only in VERCEL_ENV=preview and denies all admin medication writes. The trial does not connect to a medication database. Unit tests run before the build and cover Riyadh calendar rollover, GS1 subsets, invalid dates and stock redaction. This is not a clinical release.
+
+Camera update: pinned html5-qrcode 2.3.8 with browser-independent decoding, live camera and local image scanning, synthetic QR fixture. Native iOS camera permissions and actual GS1 packaging remain to be tested on device. No image is uploaded to a server.

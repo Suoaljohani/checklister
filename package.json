@@ -22,7 +22,8 @@
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "signature_pad": "^5.1.4"
+    "signature_pad": "^5.1.4",
+    "html5-qrcode": "2.3.8"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
