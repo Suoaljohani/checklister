@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { isAdmin, unauthorized } from "@/lib/auth";
 import { enabled, daysLeft, type Batch, type Medication } from "@/lib/medcheck";
 import { medDb, listMeds } from "@/lib/medcheck-store";
-export const dynamic="force-dynamic";
 const strings=["name","name_ar","brand","strength","barcode","indications","route","preparation","storage","after_opening","precautions","reference"] as const;
 async function guard(){return !enabled?Response.json({error:"Not available"},{status:404}):!(await isAdmin())?unauthorized():null}
 export async function GET(){const denied=await guard();if(denied)return denied;try{return Response.json(await listMeds(),{headers:{"Cache-Control":"no-store"}})}catch{return Response.json({error:"Medication database unavailable"},{status:503})}}

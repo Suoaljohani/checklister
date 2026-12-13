@@ -1,7 +1,6 @@
 import { enabled, publicMedication } from "@/lib/medcheck";
 import { listMeds } from "@/lib/medcheck-store";
 import { accountsRequired, currentEmployee, isAdmin } from "@/lib/auth";
-export const dynamic="force-dynamic";
 export async function GET(){
  if(!enabled)return Response.json({error:"Not available"},{status:404});
  try {
