@@ -83,6 +83,8 @@ export type Settings = {
   copyright_owner: string;
   timezone: string;
   admin_password_hash?: string;
+  /** Medication module: days before expiry for urgent / near / monitor alerts. */
+  medcheck_alerts?: { urgent: number; near: number; monitor: number };
 };
 
 export type Employee = {

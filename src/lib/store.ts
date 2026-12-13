@@ -1,6 +1,7 @@
 import "server-only";
 import { promises as fs } from "node:fs";
 import path from "node:path";
+import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
 import type { Checklist, Department, Employee, EntityName, NewsPost, Settings, Submission } from "./types";
@@ -105,6 +106,24 @@ type FileDb = {
   settings: Settings;
 };
 
+/**
+ * Preview-only dummy staff accounts for the temporary file store (Vercel /tmp is per instance and not kept).
+ * PREVIEW_STAFF_ACCOUNTS="T90001:Test Nurse:password;T90002:Test Nurse 2:password" (server-side, sensitive).
+ * Fixed IDs keep a staff session valid on every instance. Ignored outside VERCEL_ENV=preview.
+ */
+function previewStaff(): Employee[] {
+  const raw = process.env.VERCEL_ENV === "preview" ? process.env.PREVIEW_STAFF_ACCOUNTS : undefined;
+  if (!raw) return [];
+  return raw.split(";").flatMap((entry, i) => {
+    const [no, name, ...rest] = entry.split(":");
+    const pw = rest.join(":");
+    if (!no?.trim() || !name?.trim() || pw.length < 4) return [];
+    const salt = randomBytes(16).toString("hex");
+    return [{ id: "emp-preview-" + no.trim(), name: name.trim(), name_ar: "", employee_no: no.trim(), job_title: "Test account (preview)",
+      password_hash: `${salt}:${scryptSync(pw, salt, 32).toString("hex")}`, allowed_shifts: null, active: true, sort: i, created_at: new Date(0).toISOString() }];
+  });
+}
+
 class FileStore implements Store {
   private file = path.join(process.env.VERCEL ? "/tmp" : path.join(process.cwd(), ".data"), "db.json");
   private cache: FileDb | null = null;
@@ -121,7 +140,7 @@ class FileStore implements Store {
         departments: seedDepartments,
         checklists: seedChecklists,
         submissions: [],
-        employees: [],
+        employees: previewStaff(),
         news: [],
         settings: defaultSettings,
       };
