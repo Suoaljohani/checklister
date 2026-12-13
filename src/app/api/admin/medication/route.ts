@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { isAdmin, unauthorized } from "@/lib/auth";
-import { enabled, daysLeft, type Batch, type Medication } from "@/lib/medcheck";
+import { enabled, demo, daysLeft, normalizeBarcode, type Batch, type Medication } from "@/lib/medcheck";
 import { medDb, listMeds } from "@/lib/medcheck-store";
 const strings=["name","name_ar","brand","strength","barcode","indications","route","preparation","storage","after_opening","precautions","reference"] as const;
-async function guard(){return !enabled?Response.json({error:"Not available"},{status:404}):!(await isAdmin())?unauthorized():null}
+async function guard(){if(demo)return Response.json({error:"Read-only test preview"},{status:403});return !enabled?Response.json({error:"Not available"},{status:404}):!(await isAdmin())?unauthorized():null}
 export async function GET(){const denied=await guard();if(denied)return denied;try{return Response.json(await listMeds(),{headers:{"Cache-Control":"no-store"}})}catch{return Response.json({error:"Medication database unavailable"},{status:503})}}
 export async function POST(req:Request){
  const denied=await guard();if(denied)return denied;
@@ -11,6 +11,7 @@ export async function POST(req:Request){
   const raw=await req.json();if(!raw||typeof raw!=="object"||Array.isArray(raw))throw Error();
   const fields=Object.fromEntries(strings.map(k=>[k,typeof raw[k]==="string"?raw[k].trim().slice(0,5000):""])) as Pick<Medication,typeof strings[number]>;
   if(!fields.name||!fields.strength||!fields.barcode||fields.barcode.length>100)throw Error();
+  fields.barcode=normalizeBarcode(fields.barcode);
   if(raw.approved===true&&!fields.reference)throw Error();
   if(!Array.isArray(raw.batches)||raw.batches.length>500)throw Error();
   const batches:Batch[]=raw.batches.map((b:Batch)=>{if(!b||typeof b.lot!=="string"||!b.lot.trim()||daysLeft(b.expiry)===null||!Number.isSafeInteger(b.quantity)||b.quantity<0||typeof b.location!=="string")throw Error();return {lot:b.lot.trim().slice(0,100),expiry:b.expiry,quantity:b.quantity,location:b.location.slice(0,300)}});

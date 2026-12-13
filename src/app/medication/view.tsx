@@ -2,15 +2,15 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {MedcheckScanner} from "@/components/medcheck-scanner";
-import {daysLeft,expiryStatus,parseScan,type PublicMedication} from "@/lib/medcheck";
+import {daysLeft,expiryStatus,parseScan,normalizeBarcode,demo,type PublicMedication} from "@/lib/medcheck";
 export function MedicationView(){
  const [items,setItems]=useState<PublicMedication[]>([]),[error,setError]=useState(""),[loading,setLoading]=useState(true),[q,setQ]=useState(""),[scan,setScan]=useState<ReturnType<typeof parseScan>|null>(null),[mode,setMode]=useState<"all"|"alerts"|"risk">("all");
  useEffect(()=>{fetch("/api/medication",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error(r.status===401?"Sign in as staff first / سجل الدخول أولاً":"Medication library unavailable / المكتبة غير متاحة");setItems(await r.json())}).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
  function scanned(v:string){const s=parseScan(v);setScan(s);setQ(s.barcode);setMode("all")}
- const norm=(s:string)=>/^\d{8,14}$/.test(s)?s.padStart(14,"0"):s;
- const shown=items.filter(m=>scan?norm(m.barcode)===norm(scan.barcode):[m.name,m.name_ar,m.brand,m.barcode,m.strength].some(x=>x.toLowerCase().includes(q.toLowerCase()))).filter(m=>mode==="alerts"?m.batches.some(b=>{const d=daysLeft(b.expiry);return d!==null&&d<=30}):mode==="risk"?m.high_alert||m.lasa:true);
+ const shown=items.filter(m=>scan?normalizeBarcode(m.barcode)===normalizeBarcode(scan.barcode):[m.name,m.name_ar,m.brand,m.barcode,m.strength].some(x=>x.toLowerCase().includes(q.toLowerCase()))).filter(m=>mode==="alerts"?m.batches.some(b=>{const d=daysLeft(b.expiry);return d!==null&&d<=30}):mode==="risk"?m.high_alert||m.lasa:true);
  return <main className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 space-y-4">
  <Link href="/" className="btn btn-ghost">← Departments / الأقسام</Link><h1 className="text-3xl font-bold">Medication · الأدوية</h1>
+ {demo&&<div role="alert" className="glass p-4 text-warn"><p className="font-bold">TEST ONLY · نسخة تجريبية غير سريرية</p><p>بيانات وهمية لا تمثل أدوية القسم، ولا تُستخدم لاتخاذ قرار علاجي.</p><button className="btn btn-ghost mt-2" onClick={()=>scanned("00000000000000")}>Try sample barcode / جرب باركود الاختبار</button></div>}
  <section className="glass p-4 space-y-3"><MedcheckScanner onScan={scanned}/><form onSubmit={e=>{e.preventDefault();scanned(q)}} className="flex gap-2"><input className="field flex-1 min-w-0" value={q} onChange={e=>{setQ(e.target.value);setScan(null)}} placeholder="Search or enter barcode / البحث أو الباركود"/><button className="btn btn-ghost" type="submit">Check</button></form><div className="flex flex-wrap gap-2">{(["all","alerts","risk"] as const).map((m,i)=><button key={m} onClick={()=>{setMode(m);setScan(null);setQ("")}} className="btn btn-ghost" aria-pressed={mode===m}>{["Library / المكتبة","Expiry alerts / الصلاحية","High-Alert & LASA"][i]}</button>)}</div></section>
  {error&&<p role="alert">{error}</p>}{loading&&<p>Loading…</p>}
  {!loading&&!error&&!shown.length&&<p className="glass p-4">{scan?"Medication not registered. Inform head nurse. / الدواء غير مسجل، يرجى إبلاغ رئيسة التمريض.":"No matching medications / لا توجد أدوية مطابقة"}</p>}
@@ -19,7 +19,7 @@ export function MedicationView(){
  {scan&&!scan.lot&&!scan.expiry&&<p className="text-warn text-sm">Product barcode only: compare lot and expiry printed on the physical package. / طابق التشغيلة والصلاحية مع العبوة.</p>}
  {scan?.expiry&&<p>Scanned expiry / الصلاحية المقروءة: {scan.expiry} · {expiryStatus(scan.expiry)} — verify against package.</p>}
  {!m.batches.length&&<p>Expiry unknown / الصلاحية غير مسجلة</p>}
- {m.batches.filter(b=>!scan?.lot||b.lot===scan.lot).filter(b=>!scan?.expiry||b.expiry===scan.expiry).map((b,i)=><div key={i} className="rounded-lg bg-white/5 p-3"><p>LOT {b.lot} · EXP {b.expiry}</p><p className={((daysLeft(b.expiry)??999)<=30)?"text-warn":""}>{expiryStatus(b.expiry)} · {daysLeft(b.expiry)} days / أيام</p></div>)}
+ {m.batches.filter(b=>!scan?.lot||b.lot===scan.lot).filter(b=>!scan?.expiry||b.expiry===scan.expiry).map((b,i)=><div key={i} className="rounded-lg bg-white/5 p-3"><p>LOT {b.lot} · EXP {b.expiry}</p><p className={((daysLeft(b.expiry)??999)<=30)?"text-warn":""}>{expiryStatus(b.expiry)} · {(daysLeft(b.expiry)??0)<0?Math.abs(daysLeft(b.expiry)??0)+" days since expiry / يوم منذ الانتهاء":daysLeft(b.expiry)+" days remaining / يوم متبقٍ"}</p></div>)}
  {scan&&(scan.lot||scan.expiry)&&!m.batches.some(b=>(!scan.lot||b.lot===scan.lot)&&(!scan.expiry||b.expiry===scan.expiry))&&<p role="alert" className="text-danger">Batch not matched / التشغيلة غير مطابقة. Verify physical package.</p>}
  {([["Indications / دواعي الاستخدام",m.indications],["Route / طريقة الإعطاء",m.route],["Preparation / التحضير والتخفيف",m.preparation],["Storage / التخزين",m.storage],["After opening / الصلاحية بعد الفتح",m.after_opening],["Precautions / الاحتياطات",m.precautions],["Reference / المرجع",m.reference]]).map(([label,value])=><div key={label}><h3 className="text-sm font-semibold">{label}</h3><p className="whitespace-pre-wrap text-ink-2">{value||"Not recorded / غير مسجل"}</p></div>)}
  <p className="text-xs text-ink-3">Updated / آخر تحديث: {m.updated_at.slice(0,10)}. Reference only; follow approved hospital policy. / مرجع فقط.</p></article>)}

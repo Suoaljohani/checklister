@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run test:medcheck && next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:medcheck": "node --experimental-strip-types --test tests/medcheck.test.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

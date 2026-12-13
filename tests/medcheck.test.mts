@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {daysLeft,parseScan,normalizeBarcode,publicMedication,isGtin14} from "../src/lib/medcheck.ts";
+import {demoMedication} from "../src/lib/medcheck-demo.ts";
+const now=new Date("2026-12-13T21:30:00Z");
+test("Riyadh date rollover and expiry boundaries",()=>{assert.equal(daysLeft("2026-12-14",now),0);assert.equal(daysLeft("2026-12-13",now),-1);assert.equal(daysLeft("2026-12-17",now),3);});
+test("invalid calendar dates are rejected",()=>{assert.equal(daysLeft("2027-02-29",now),null);assert.equal((daysLeft("2028-02-29",now)??0)>0,true);assert.equal(daysLeft("2026-13-01",now),null);});
+test("product-only barcode never implies a batch",()=>{assert.deepEqual(parseScan("12345678"),{barcode:"12345678"});assert.equal(normalizeBarcode("12345678"),"00000012345678");});
+test("GS1 parenthesized and raw separators",()=>{assert.equal(isGtin14("00000000000000"),true);assert.deepEqual(parseScan("(01)00000000000000(17)270630(10)TEST"),{barcode:"00000000000000",expiry:"2027-06-30",lot:"TEST"});assert.deepEqual(parseScan("01000000000000001727063010TEST\x1d21ABC"),{barcode:"00000000000000",expiry:"2027-06-30",lot:"TEST"});});
+test("invalid GS1 expiry and duplicate data do not imply expiry",()=>{assert.equal(parseScan("(01)00000000000000(17)270200").expiry,undefined);assert.equal(parseScan("(01)00000000000000(17)270230").expiry,undefined);assert.equal(parseScan("(01)00000000000000(17)270101(17)270201").expiry,undefined);});
+test("staff projection excludes stock and locations for every batch",()=>{const m=demoMedication(now);const view=publicMedication(m);assert.equal(view.batches.length,3);for(const b of view.batches){assert.equal(Object.hasOwn(b,"quantity"),false);assert.equal(Object.hasOwn(b,"location"),false);}assert.equal(JSON.stringify(view).includes('"quantity"'),false);assert.equal(m.approved,false);assert.deepEqual(m.batches.map(b=>daysLeft(b.expiry,now)),[-1,3,120]);});
