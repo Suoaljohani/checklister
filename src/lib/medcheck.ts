@@ -3,9 +3,9 @@ export type Medication = {
  id: string; name: string; name_ar: string; brand: string; strength: string; barcode: string;
  indications: string; route: string; preparation: string; storage: string; after_opening: string;
  precautions: string; reference: string; high_alert: boolean; lasa: boolean; approved: boolean;
- updated_at: string; batches: Batch[];
+ updated_at: string; package_photo?: string; batches: Batch[];
 };
-export type PublicMedication = Omit<Medication,"batches"> & { batches: Omit<Batch,"quantity"|"location">[] };
+export type PublicMedication = Omit<Medication,"batches"|"package_photo"> & { batches: Omit<Batch,"quantity"|"location">[] };
 export const enabled = process.env.NEXT_PUBLIC_MEDCHECK_ENABLED === "true";
 export const demo = process.env.NEXT_PUBLIC_MEDCHECK_DEMO === "true";
 export function normalizeBarcode(s:string) { return /^\d{8,14}$/.test(s) ? s.padStart(14,"0") : s; }

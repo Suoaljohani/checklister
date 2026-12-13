@@ -2,6 +2,7 @@
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import Image from "next/image";
+import {MedcheckOcr} from "@/components/medcheck-ocr";
 import {MedcheckScanner} from "@/components/medcheck-scanner";
 import {daysLeft,expiryStatus,parseScan,normalizeBarcode,demo,type PublicMedication} from "@/lib/medcheck";
 function SampleCode(){
@@ -21,6 +22,7 @@ export function MedicationView(){
  return <main className="mx-auto w-full max-w-4xl px-4 py-6 pb-24 space-y-4">
  <Link href="/" className="btn btn-ghost">← Departments / الأقسام</Link><h1 className="text-3xl font-bold">Medication · الأدوية</h1>
  {demo&&<div role="alert" className="glass p-4 text-warn"><p className="font-bold">TEST ONLY · نسخة تجريبية غير سريرية</p><p>بيانات وهمية لا تمثل أدوية القسم، ولا تُستخدم لاتخاذ قرار علاجي.</p><button className="btn btn-ghost mt-2" onClick={()=>scanned("00000000000000")}>Try sample barcode / جرب باركود الاختبار</button><SampleCode/></div>}
+ {demo&&<details className="glass p-3"><summary>Admin OCR test / اختبار قراءة النصوص للإدارة (تجريبي)</summary><MedcheckOcr/></details>}
  <section className="glass p-4 space-y-3"><MedcheckScanner onScan={scanned} onAttempt={scanAttempt} testImage={demo}/><form onSubmit={e=>{e.preventDefault();scanned(q)}} className="flex gap-2"><input className="field flex-1 min-w-0" value={q} onChange={e=>{setQ(e.target.value);setScan(null);setAttempt("idle")}} placeholder="Search name or barcode / اسم أو باركود"/><button className="btn btn-ghost" type="submit">Check</button></form><div className="grid grid-cols-1 gap-2 sm:grid-cols-3">{(["all","alerts","risk"] as const).map((m,i)=><button key={m} onClick={()=>{setMode(m);setScan(null);setQ("");setAttempt("idle")}} className="btn btn-ghost" aria-pressed={mode===m}>{["Library / المكتبة","Expiry alerts / الصلاحية","High-Alert & LASA"][i]}</button>)}</div></section>
  {error&&<p role="alert">{error}</p>}{loading&&<p>Loading…</p>}
  <section id="medication-result" className="space-y-4 scroll-mt-6" aria-live="polite">

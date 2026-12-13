@@ -16,7 +16,9 @@ export async function POST(req:Request){
   if(!Array.isArray(raw.batches)||raw.batches.length>500)throw Error();
   const batches:Batch[]=raw.batches.map((b:Batch)=>{if(!b||typeof b.lot!=="string"||!b.lot.trim()||daysLeft(b.expiry)===null||!Number.isSafeInteger(b.quantity)||b.quantity<0||typeof b.location!=="string")throw Error();return {lot:b.lot.trim().slice(0,100),expiry:b.expiry,quantity:b.quantity,location:b.location.slice(0,300)}});
   if(new Set(batches.map(b=>b.lot+"|"+b.expiry+"|"+b.location)).size!==batches.length)throw Error();
-  const row={...fields,id:typeof raw.id==="string"&&/^[0-9a-f-]{36}$/i.test(raw.id)?raw.id:randomUUID(),batches,high_alert:raw.high_alert===true,lasa:raw.lasa===true,approved:raw.approved===true,updated_at:new Date().toISOString()};
+  const photo=typeof raw.package_photo==="string"?raw.package_photo:"";
+  if(photo&&(photo.length>500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo)))throw Error();
+  const row={...fields,package_photo:photo,id:typeof raw.id==="string"&&/^[0-9a-f-]{36}$/i.test(raw.id)?raw.id:randomUUID(),batches,high_alert:raw.high_alert===true,lasa:raw.lasa===true,approved:raw.approved===true,updated_at:new Date().toISOString()};
   const {data,error}=await medDb().from("medcheck_medications").upsert(row,{onConflict:"id"}).select().single();
   if(error)return Response.json({error:"Unable to save; check duplicate barcode and database configuration"},{status:409});
   return Response.json(data);

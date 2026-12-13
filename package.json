@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run test:medcheck && next build",
+    "build": "npm run test:medcheck && node scripts/prepare-medcheck-ocr.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test:medcheck": "node --experimental-strip-types --test tests/medcheck.test.mts"
@@ -23,7 +23,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "signature_pad": "^5.1.4",
-    "html5-qrcode": "2.3.8"
+    "html5-qrcode": "2.3.8",
+    "tesseract.js": "6.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

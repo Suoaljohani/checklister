@@ -11,3 +11,6 @@ create table public.medcheck_medications (
 alter table public.medcheck_medications enable row level security;
 revoke all on public.medcheck_medications from public, anon, authenticated;
 grant select, insert, update, delete on public.medcheck_medications to service_role;
+
+-- Additional field for admin-managed package photos (never returned by the staff API).
+alter table public.medcheck_medications add column package_photo text not null default '' check (length(package_photo)<=500000);
