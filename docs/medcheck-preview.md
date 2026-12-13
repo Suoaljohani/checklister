@@ -15,3 +15,5 @@ Image feedback update: local temporary thumbnail, explicit decoding status, stal
 Image enhancement update: automatic contrast stretch and rotation retries; adjustable crop with preview and selected-region decoding. Real medicine DataMatrix decoding requires on-device validation.
 
 OCR draft: Tesseract 6.0.1 pinned, same-origin packaged worker/core, language resources downloaded on demand, English/Arabic text is unverified and must be reviewed. Admin draft photo field is private; schema not applied. The demo OCR tool cannot save any data. Actual device OCR, storage permissions, and persistence remain unverified. PDF export and audit remain pending.
+
+Device feedback iteration: automatic overlapping barcode crops, higher-resolution live camera request, explicit no-code timeout, capture-frame fallback, separate synthetic QR and ECC200 DataMatrix image fixtures, and OCR crop/language selection with unverified confidence. Neither successful builds nor unit tests certify actual medicine scans. Clinical registration remains disabled in demo.

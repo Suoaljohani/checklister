@@ -13,3 +13,6 @@ test("staff projection excludes stock and locations for every batch",()=>{const 
 import {cropPixels,enhancePixels} from "../src/lib/medcheck-image.ts";
 test("crop stays within image",()=>{assert.deepEqual(cropPixels(100,200,{x:.8,y:.9,w:.5,h:.5}),{x:80,y:180,w:20,h:20})});
 test("contrast preserves alpha and orders dark and light pixels",()=>{const a=new Uint8ClampedArray([40,40,40,255,100,100,100,128,180,180,180,255]);enhancePixels(a);assert.equal(a[0],0);assert.equal(a[8],255);assert.equal(a[7],128)});
+
+import {scanRegions} from "../src/lib/medcheck-image.ts";
+test("automatic scan crops cover all corners and stay in bounds",()=>{const crops=scanRegions();for(const c of crops){assert.ok(c.x>=0&&c.y>=0&&c.x+c.w<=1.000001&&c.y+c.h<=1.000001)}for(const [x,y] of [[0,0],[1,0],[0,1],[1,1]])assert.ok(crops.slice(1).some(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h))});

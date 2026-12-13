@@ -29,3 +29,9 @@ export async function imageVariant(img:HTMLImageElement,crop:Crop,enhance:boolea
  const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Image conversion failed")),"image/png"));
  return new File([blob],"barcode-crop.png",{type:"image/png"});
 }
+
+export function scanRegions():Crop[]{
+ const out:Crop[]=[FULL,{x:.15,y:.15,w:.7,h:.7}];
+ for(const y of [0,.36])for(const x of [0,.36])out.push({x,y,w:.64,h:.64});
+ return out;
+}
