@@ -4,7 +4,7 @@ import type { Checklist, Department, Employee, EntityName, Field, FieldValue, Su
 import { slugify, uid } from "./utils";
 
 /** Entities handled by the generic admin routes (news has its own routes). */
-export function isEntity(e: string): e is Exclude<EntityName, "news"> {
+export function isEntity(e: string): e is Exclude<EntityName, "news" | "maintenance_reports"> {
   return e === "departments" || e === "checklists" || e === "submissions" || e === "employees";
 }
 
@@ -47,7 +47,7 @@ function fields(v: unknown): Field[] | string {
   return out;
 }
 
-export function sanitize(entity: Exclude<EntityName, "news">, b: In, existing: Department | Checklist | Submission | Employee | null): Out {
+export function sanitize(entity: Exclude<EntityName, "news" | "maintenance_reports">, b: In, existing: Department | Checklist | Submission | Employee | null): Out {
   const now = new Date().toISOString();
   if (entity === "departments") {
     const e = existing as Department | null;

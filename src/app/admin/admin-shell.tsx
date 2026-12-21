@@ -19,6 +19,7 @@ import {
   Users,
   Clapperboard,
   Pill,
+  Wrench,
 } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { EASE } from "@/components/motion";
@@ -27,6 +28,7 @@ import { cx } from "@/lib/utils";
 const NAV = [
   { href: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard },
   { href: "/admin/records", label: "Records", icon: ClipboardList },
+  { href: "/admin/maintenance", label: "Maintenance", short: "Faults", icon: Wrench },
   { href: "/admin/reports", label: "Export", icon: FileDown },
   { href: "/admin/checklists", label: "Checklists", short: "Lists", icon: ListChecks },
   { href: "/admin/departments", label: "Departments", short: "Depts", icon: Building2 },
@@ -44,6 +46,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<"loading" | "in" | "out">("loading");
   const [backend, setBackend] = useState<string>("");
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [maintenanceCount, setMaintenanceCount] = useState(0);
   const path = usePathname();
 
   const check = useCallback(() => {
@@ -56,6 +59,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       .catch(() => setState("out"));
   }, []);
   useEffect(check, [check]);
+  useEffect(() => {
+    if (state !== "in") return;
+    let active = true;
+    const load = () => fetch("/api/admin/maintenance", { cache: "no-store" }).then(r => r.ok ? r.json() : []).then(rows => { if (active) setMaintenanceCount(Array.isArray(rows) ? rows.filter((r: { status?: string }) => r.status === "new").length : 0); }).catch(() => {});
+    load();
+    const timer = window.setInterval(load, 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [state]);
 
   const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
     const id = Date.now() + Math.random();
@@ -105,6 +116,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   )}
                   <n.icon className="relative h-[18px] w-[18px]" strokeWidth={1.7} />
                   <span className="relative">{n.label}</span>
+                  {n.href === "/admin/maintenance" && maintenanceCount > 0 && <span className="relative rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold text-white">{maintenanceCount}</span>}
                 </Link>
               );
             })}
@@ -151,6 +163,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-xl bg-[rgba(47,211,224,.16)] ring-1 ring-[rgba(124,233,240,.45)] shadow-[0_0_22px_-6px_rgba(47,211,224,.75)]" transition={{ type: "spring", stiffness: 420, damping: 36 }} />
                 )}
                 <n.icon className="relative h-5 w-5" strokeWidth={1.7} />
+                {n.href === "/admin/maintenance" && maintenanceCount > 0 && <span className="absolute right-1 top-1 rounded-full bg-danger px-1.5 text-[9px] font-bold text-white">{maintenanceCount}</span>}
                 <span className="relative">{"short" in n ? n.short : n.label}</span>
               </Link>
             );

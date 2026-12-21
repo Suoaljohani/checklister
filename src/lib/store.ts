@@ -4,10 +4,10 @@ import path from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
-import type { Checklist, Department, Employee, EntityName, NewsPost, Settings, Submission } from "./types";
+import type { Checklist, Department, Employee, EntityName, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
 
-type Row = Department | Checklist | Submission | Employee | NewsPost;
-type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost };
+type Row = Department | Checklist | Submission | Employee | NewsPost | MaintenanceReport;
+type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; maintenance_reports: MaintenanceReport };
 
 export type SubmissionQuery = {
   checklist_id?: string;
@@ -37,6 +37,7 @@ const ORDER: Record<EntityName, { col: string; asc: boolean }> = {
   submissions: { col: "submitted_at", asc: false },
   employees: { col: "name", asc: true },
   news: { col: "created_at", asc: false },
+  maintenance_reports: { col: "created_at", asc: false },
 };
 
 function sortRows<T extends Row>(entity: EntityName, rows: T[]): T[] {
@@ -103,6 +104,7 @@ type FileDb = {
   submissions: Submission[];
   employees: Employee[];
   news: NewsPost[];
+  maintenance_reports: MaintenanceReport[];
   settings: Settings;
 };
 
@@ -135,6 +137,7 @@ class FileStore implements Store {
       this.cache = JSON.parse(await fs.readFile(this.file, "utf8")) as FileDb;
       this.cache.employees ??= [];
       this.cache.news ??= [];
+      this.cache.maintenance_reports ??= [];
     } catch {
       this.cache = {
         departments: seedDepartments,
@@ -142,6 +145,7 @@ class FileStore implements Store {
         submissions: [],
         employees: previewStaff(),
         news: [],
+        maintenance_reports: [],
         settings: defaultSettings,
       };
       await this.flush();
