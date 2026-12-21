@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const now = new Date().toISOString();
   const report: MaintenanceReport = {
     id: uid("maint"), department_id, department_name, device_name, description, photo_data_url, urgency,
-    status: "new", reporter_id: employee.id, reporter_name: employee.name,
+    status: "new", sort: 0, reporter_id: employee.id, reporter_name: employee.name,
     admin_note: "", created_at: now, updated_at: now,
   };
   try {
