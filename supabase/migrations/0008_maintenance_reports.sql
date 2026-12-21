@@ -23,7 +23,7 @@ create or replace function private.chk_table(p_table text)
 returns text language plpgsql immutable set search_path = ''
 as $$
 begin
-  if p_table not in ('departments', 'checklists', 'submissions', 'maintenance_reports') then
+  if p_table not in ('departments', 'checklists', 'submissions', 'employees', 'news', 'maintenance_reports') then
     raise exception 'unknown table %', p_table;
   end if;
   return p_table;
