@@ -6,8 +6,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
 import type { Checklist, Department, Employee, EntityName, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
 
-type Row = Department | Checklist | Submission | Employee | NewsPost;
-type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost };
+type Row = Department | Checklist | Submission | Employee | NewsPost | MaintenanceReport;
+type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; maintenance_reports: MaintenanceReport };
 
 export type SubmissionQuery = {
   checklist_id?: string;
