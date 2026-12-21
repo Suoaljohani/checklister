@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CircleCheck, TriangleAlert, Wrench } from "lucide-react";
 import { Wordmark } from "@/components/brand";
 import { StaffNav } from "@/components/staff-nav";
+import type { MaintenanceReport } from "@/lib/types";
 
 type Department = { id: string; name_ar: string; name_en: string };
+type StaffReport = Pick<MaintenanceReport, "id" | "device_name" | "department_name" | "status" | "urgency" | "created_at" | "updated_at">;
+const statusLabels: Record<MaintenanceReport["status"], string> = { new: "جديد", maintenance_contacted: "تم إبلاغ الصيانة", in_progress: "قيد الإصلاح", resolved: "تمت المعالجة" };
 export function MaintenanceReportForm() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [departmentId, setDepartmentId] = useState("");
@@ -17,6 +20,46 @@ export function MaintenanceReportForm() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
+  const [reports, setReports] = useState<StaffReport[]>([]);
+  const [statusNotice, setStatusNotice] = useState("");
+  const [permission, setPermission] = useState<NotificationPermission>("default");
+  const seenStatuses = useRef<Map<string, MaintenanceReport["status"]> | null>(null);
+
+  useEffect(() => { if ("Notification" in window) setPermission(Notification.permission); }, []);
+  useEffect(() => {
+    let active = true;
+    async function refreshReports() {
+      try {
+        const response = await fetch("/api/maintenance-reports", { cache: "no-store" });
+        if (!response.ok) return;
+        const next = (await response.json()) as StaffReport[];
+        if (!active) return;
+        const previous = seenStatuses.current;
+        if (previous) {
+          for (const report of next) {
+            const oldStatus = previous.get(report.id);
+            if (oldStatus && oldStatus !== report.status) {
+              const text = `${report.device_name}: ${statusLabels[report.status]}`;
+              setStatusNotice(text);
+              if ("Notification" in window && Notification.permission === "granted") new Notification("تحديث على بلاغ العطل", { body: text });
+            }
+          }
+        }
+        seenStatuses.current = new Map(next.map(report => [report.id, report.status]));
+        setReports(next);
+      } catch {}
+    }
+    void refreshReports();
+    const timer = window.setInterval(() => void refreshReports(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+
+  async function enableNotifications() {
+    if (!("Notification" in window)) { setStatusNotice("تنبيهات المتصفح غير مدعومة هنا؛ ستظهر تحديثات البلاغ داخل الصفحة وهي مفتوحة."); return; }
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    if (result !== "granted") setStatusNotice("لم يتم تفعيل تنبيهات المتصفح؛ ستظهر تحديثات البلاغ داخل الصفحة وهي مفتوحة.");
+  }
 
   useEffect(() => {
     fetch("/api/public/departments").then(r => r.json()).then(j => setDepartments(j.departments ?? [])).catch(() => {});
@@ -66,7 +109,18 @@ export function MaintenanceReportForm() {
           {message && <p className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{message}</p>}
           <button disabled={busy} className="btn btn-primary mt-1 w-full">{busy ? "جارٍ الإرسال…" : "إرسال بلاغ العطل"}</button>
         </form></>}
-      </div><StaffNav />
+      </div>
+      {reports.length > 0 && <section className="mt-4 grid gap-3" aria-labelledby="my-maintenance-reports">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="my-maintenance-reports" className="text-lg font-semibold">متابعة بلاغاتي</h2>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void enableNotifications()}>{permission === "granted" ? "تنبيهات المتصفح مفعلة" : "تفعيل تنبيهات المتصفح"}</button>
+        </div>
+        {statusNotice && <div role="status" aria-live="polite" className="flex items-center justify-between gap-3 rounded-xl border border-sky/30 bg-sky/10 p-3 text-sm"><span>{statusNotice}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => setStatusNotice("")}>إخفاء</button></div>}
+        {reports.map(report => <article key={report.id} className="glass rounded-2xl p-4">
+          <div className="flex items-start justify-between gap-3"><div><p className="font-semibold">{report.device_name}</p><p className="mt-1 text-sm text-ink-3">{report.department_name} · {new Date(report.created_at).toLocaleString("ar-SA")}</p></div><span className={report.status === "resolved" ? "chip text-green" : report.status === "new" ? "chip text-danger" : "chip"}>{statusLabels[report.status]}</span></div>
+        </article>)}
+      </section>}
+      <StaffNav />
     </main>
   );
 }
