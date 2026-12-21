@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, Clock3, Wrench } from "lucide-react";
 import type { MaintenanceReport } from "@/lib/types";
 import { api, PageTitle, useData } from "../use-data";
@@ -10,6 +10,29 @@ export default function MaintenanceAdminPage() {
   const { data, error, reload } = useData<MaintenanceReport[]>("/api/admin/maintenance", 5000);
   const [filter, setFilter] = useState("open");
   const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [permission, setPermission] = useState<NotificationPermission>("default");
+  const knownReports = useRef<Set<string> | null>(null);
+  useEffect(() => { if ("Notification" in window) setPermission(Notification.permission); }, []);
+  useEffect(() => {
+    if (!data) return;
+    const known = knownReports.current;
+    if (known) {
+      const newest = data.find((report) => !known.has(report.id));
+      if (newest) {
+        const text = `بلاغ جديد: ${newest.device_name} · ${newest.reporter_name}`;
+        setNotice(text);
+        if ("Notification" in window && Notification.permission === "granted") new Notification("بلاغ عطل جديد", { body: text });
+      }
+    }
+    knownReports.current = new Set(data.map((report) => report.id));
+  }, [data]);
+  async function enableNotifications() {
+    if (!("Notification" in window)) { setNotice("تنبيهات المتصفح غير مدعومة هنا؛ سيظهر التنبيه داخل الصفحة أثناء فتحها."); return; }
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    if (result !== "granted") setNotice("لم يتم تفعيل تنبيهات المتصفح؛ ستظل التنبيهات ظاهرة داخل الصفحة أثناء فتحها.");
+  }
   const rows = useMemo(() => (data ?? []).filter(r => filter === "all" || (filter === "open" ? r.status !== "resolved" : r.status === filter)), [data, filter]);
   async function update(r: MaintenanceReport, status: MaintenanceReport["status"]) {
     setBusy(r.id);
