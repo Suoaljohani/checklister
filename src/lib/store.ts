@@ -104,6 +104,7 @@ type FileDb = {
   submissions: Submission[];
   employees: Employee[];
   news: NewsPost[];
+  maintenance_reports: MaintenanceReport[];
   settings: Settings;
 };
 
