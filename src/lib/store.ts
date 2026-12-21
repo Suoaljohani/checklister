@@ -37,6 +37,7 @@ const ORDER: Record<EntityName, { col: string; asc: boolean }> = {
   submissions: { col: "submitted_at", asc: false },
   employees: { col: "name", asc: true },
   news: { col: "created_at", asc: false },
+  maintenance_reports: { col: "created_at", asc: false },
 };
 
 function sortRows<T extends Row>(entity: EntityName, rows: T[]): T[] {
