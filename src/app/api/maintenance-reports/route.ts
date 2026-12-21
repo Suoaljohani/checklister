@@ -3,6 +3,20 @@ import { store } from "@/lib/store";
 import type { MaintenanceReport } from "@/lib/types";
 import { uid } from "@/lib/utils";
 
+export async function GET() {
+  const employee = await currentEmployee();
+  if (!employee) return unauthorized();
+  try {
+    const reports = (await store().list("maintenance_reports"))
+      .filter((report) => report.reporter_id === employee.id)
+      .slice(0, 50)
+      .map(({ photo_data_url: _photo, ...report }) => report);
+    return Response.json(reports);
+  } catch {
+    return Response.json({ error: "تعذر تحميل بلاغاتك" }, { status: 503 });
+  }
+}
+
 export async function POST(req: Request) {
   const employee = await currentEmployee();
   if (!employee) return unauthorized();
