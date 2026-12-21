@@ -4,7 +4,7 @@ import path from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
-import type { Checklist, Department, Employee, EntityName, NewsPost, Settings, Submission } from "./types";
+import type { Checklist, Department, Employee, EntityName, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
 
 type Row = Department | Checklist | Submission | Employee | NewsPost;
 type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost };
