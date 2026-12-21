@@ -145,6 +145,7 @@ class FileStore implements Store {
         submissions: [],
         employees: previewStaff(),
         news: [],
+        maintenance_reports: [],
         settings: defaultSettings,
       };
       await this.flush();
