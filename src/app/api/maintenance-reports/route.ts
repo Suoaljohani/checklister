@@ -13,11 +13,14 @@ export async function POST(req: Request) {
   const device_name = String(body.device_name ?? "").trim().slice(0, 120);
   const description = String(body.description ?? "").trim().slice(0, 1000);
   const urgency = body.urgency === "urgent" ? "urgent" : "routine";
+  const photo_data_url = typeof body.photo_data_url === "string" ? body.photo_data_url : "";
+  if (photo_data_url && (!/^data:image\\/(?:jpeg|png|webp);base64,/.test(photo_data_url) || photo_data_url.length > 1_200_000))
+    return Response.json({ error: "حجم الصورة كبير أو صيغتها غير مدعومة" }, { status: 400 });
   if (!department_name || !device_name || !description)
     return Response.json({ error: "اختاري القسم والجهاز واكتبي وصف العطل" }, { status: 400 });
   const now = new Date().toISOString();
   const report: MaintenanceReport = {
-    id: uid("maint"), department_id, department_name, device_name, description, urgency,
+    id: uid("maint"), department_id, department_name, device_name, description, photo_data_url, urgency,
     status: "new", reporter_id: employee.id, reporter_name: employee.name,
     admin_note: "", created_at: now, updated_at: now,
   };
