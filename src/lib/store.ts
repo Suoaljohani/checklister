@@ -137,6 +137,7 @@ class FileStore implements Store {
       this.cache = JSON.parse(await fs.readFile(this.file, "utf8")) as FileDb;
       this.cache.employees ??= [];
       this.cache.news ??= [];
+      this.cache.maintenance_reports ??= [];
     } catch {
       this.cache = {
         departments: seedDepartments,
