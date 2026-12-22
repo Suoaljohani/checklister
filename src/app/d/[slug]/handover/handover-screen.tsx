@@ -101,6 +101,9 @@ export function HandoverScreen() {
         <HospitalBadge size={34} />
       </header>
       {body}
+      <p className="mt-6 text-center text-[13px] text-ink-2">
+        © <span className="num">2026</span> · Shift endorsement by <span className="font-semibold text-sky">Nalanazi125</span>
+      </p>
     </main>
   );
 }
