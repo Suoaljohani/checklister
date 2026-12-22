@@ -4,10 +4,10 @@ import path from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
-import type { Checklist, Department, Employee, EntityName, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
+import type { Checklist, Department, Employee, EntityName, Handover, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
 
-type Row = Department | Checklist | Submission | Employee | NewsPost | MaintenanceReport;
-type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; maintenance_reports: MaintenanceReport };
+type Row = Department | Checklist | Submission | Employee | NewsPost | MaintenanceReport | Handover;
+type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; maintenance_reports: MaintenanceReport; shift_handovers: Handover };
 
 export type SubmissionQuery = {
   checklist_id?: string;
@@ -27,6 +27,8 @@ interface Store {
   update<E extends EntityName>(entity: E, id: string, patch: Partial<EntityMap[E]>): Promise<EntityMap[E] | null>;
   remove(entity: EntityName, id: string): Promise<void>;
   submissions(q: SubmissionQuery): Promise<Submission[]>;
+  /** Endorsement rows created in [from, to). */
+  handovers(from: string, to: string): Promise<Handover[]>;
   getSettings(): Promise<Settings>;
   putSettings(s: Settings): Promise<Settings>;
 }
@@ -38,6 +40,7 @@ const ORDER: Record<EntityName, { col: string; asc: boolean }> = {
   employees: { col: "name", asc: true },
   news: { col: "created_at", asc: false },
   maintenance_reports: { col: "created_at", asc: false },
+  shift_handovers: { col: "created_at", asc: false },
 };
 
 function sortRows<T extends Row>(entity: EntityName, rows: T[]): T[] {
@@ -86,6 +89,9 @@ class SupabaseStore implements Store {
   submissions(q: SubmissionQuery) {
     return this.call<Submission[]>("chk_submissions", { p_filter: q });
   }
+  handovers(from: string, to: string) {
+    return this.call<Handover[]>("chk_handovers", { p_from: from, p_to: to });
+  }
   async getSettings() {
     const v = await this.call<Partial<Settings> | null>("chk_settings_get");
     return { ...defaultSettings, ...(v ?? {}) };
@@ -105,6 +111,7 @@ type FileDb = {
   employees: Employee[];
   news: NewsPost[];
   maintenance_reports: MaintenanceReport[];
+  shift_handovers: Handover[];
   settings: Settings;
 };
 
@@ -138,6 +145,7 @@ class FileStore implements Store {
       this.cache.employees ??= [];
       this.cache.news ??= [];
       this.cache.maintenance_reports ??= [];
+      this.cache.shift_handovers ??= [];
     } catch {
       this.cache = {
         departments: seedDepartments,
@@ -146,6 +154,7 @@ class FileStore implements Store {
         employees: previewStaff(),
         news: [],
         maintenance_reports: [],
+        shift_handovers: [],
         settings: defaultSettings,
       };
       await this.flush();
@@ -219,6 +228,9 @@ class FileStore implements Store {
       .sort((a, b) => (a.submitted_at < b.submitted_at ? 1 : -1))
       .slice(0, q.limit ?? 5000);
     return rows.map((r) => ({ ...r, signature: q.withSignature ? r.signature : "", photos: q.withPhotos ? (r.photos ?? {}) : {} }));
+  }
+  async handovers(from: string, to: string) {
+    return (await this.list("shift_handovers")).filter((h) => h.created_at >= from && h.created_at < to);
   }
   async getSettings() {
     const db = await this.read();

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  ArrowLeftRight,
   Building2,
   ClipboardList,
   FileDown,
@@ -28,6 +29,7 @@ import { cx } from "@/lib/utils";
 const NAV = [
   { href: "/admin", label: "Dashboard", short: "Home", icon: LayoutDashboard },
   { href: "/admin/records", label: "Records", icon: ClipboardList },
+  { href: "/admin/handovers", label: "Endorsements", short: "Endorse", icon: ArrowLeftRight },
   { href: "/admin/maintenance", label: "Maintenance", short: "Faults", icon: Wrench },
   { href: "/admin/reports", label: "Export", icon: FileDown },
   { href: "/admin/checklists", label: "Checklists", short: "Lists", icon: ListChecks },
@@ -150,14 +152,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* mobile tab bar */}
-        <nav className="glass-strong fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 flex justify-between p-1.5 lg:hidden">
+        <nav className="glass-strong fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] no-scrollbar z-40 flex justify-between overflow-x-auto p-1.5 lg:hidden">
           {NAV.map((n) => {
             const active = n.href === "/admin" ? path === "/admin" : path.startsWith(n.href);
             return (
               <Link
                 key={n.href}
                 href={n.href}
-                className={cx("relative flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-medium", active ? "text-sky" : "text-ink-3")}
+                className={cx("relative flex min-w-[50px] flex-1 flex-col items-center gap-0.5 rounded-xl py-2 text-[10px] font-medium", active ? "text-sky" : "text-ink-3")}
               >
                 {active && (
                   <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-xl bg-[rgba(47,211,224,.16)] ring-1 ring-[rgba(124,233,240,.45)] shadow-[0_0_22px_-6px_rgba(47,211,224,.75)]" transition={{ type: "spring", stiffness: 420, damping: 36 }} />

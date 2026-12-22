@@ -14,6 +14,19 @@ function persist(s: Staff | null) {
 }
 
 /**
+ * Whether someone is signed in on this device right now, read directly from storage.
+ * Next.js keeps visited pages in memory, so a page shown again after sign-in still holds "nobody" for a
+ * moment; check this before sending people to the sign-in form.
+ */
+export function hasStoredStaff() {
+  try {
+    return !!localStorage.getItem(KEY);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Who is filling in checklists on this device.
  * open: no staff accounts exist, staff type their name.
  * accounts: staff sign in with employee number + password; the server session is the source of truth.
