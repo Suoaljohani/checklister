@@ -127,11 +127,13 @@ export type MaintenanceReport = {
   department_name: string;
   device_name: string;
   description: string;
+  photo_data_url?: string;
   urgency: "routine" | "urgent";
   status: "new" | "maintenance_contacted" | "in_progress" | "resolved";
   reporter_id: string;
   reporter_name: string;
   admin_note: string;
+  sort: number;
   created_at: string;
   updated_at: string;
 };
