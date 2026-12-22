@@ -6,11 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Camera, KeyRound, LoaderCircle, CalendarDays, Check, CheckCheck, CircleAlert, CircleCheck, Clock3, Lock, RotateCcw, Sun, UserRound, X } from "lucide-react";
 import { HospitalBadge } from "@/components/brand";
+import { HandoverLink } from "@/components/handover-link";
 import { useNow } from "@/components/clock";
 import { Icon } from "@/components/icon";
 import { EASE, Rise } from "@/components/motion";
 import { SignatureSheet } from "@/components/signature-sheet";
-import { useStaff } from "@/components/staff";
+import { hasStoredStaff, useStaff } from "@/components/staff";
 import { ShiftList } from "@/components/shift-chips";
 import { frequencyLabel, SHIFT_NAMES, type ShiftStatus } from "@/lib/shifts";
 import type { Checklist, Department, Field, FieldValue, ShiftCode, ShiftWindow } from "@/lib/types";
@@ -57,7 +58,7 @@ export function ChecklistForm() {
   useEffect(() => load(), [load]);
 
   useEffect(() => {
-    if (ready && !staff) router.replace(`/d/${slug}?next=${encodeURIComponent(id)}`);
+    if (ready && !staff && !hasStoredStaff()) router.replace(`/d/${slug}?next=${encodeURIComponent(id)}`);
   }, [ready, staff, router, slug, id]);
 
   const set = (k: string, v: FieldValue) => {
@@ -757,6 +758,7 @@ function Success({
               <Link href={`/d/${slug}`} className="btn btn-primary mt-6 w-full">
                 Back to checklists
               </Link>
+              <HandoverLink slug={slug} compact className="mt-2" />
             </motion.div>
           </motion.div>
         </motion.div>

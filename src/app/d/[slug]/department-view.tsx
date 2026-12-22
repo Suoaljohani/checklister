@@ -11,6 +11,7 @@ import { Icon } from "@/components/icon";
 import { EASE, Rise } from "@/components/motion";
 import { clearSavedSignature, getSavedSignature, greeting, useStaff } from "@/components/staff";
 import { LAST_DEPT, StaffNav } from "@/components/staff-nav";
+import { HandoverLink } from "@/components/handover-link";
 import { NewsButton } from "@/components/news-button";
 import { ShiftChips } from "@/components/shift-chips";
 import { cx } from "@/lib/utils";
@@ -249,6 +250,7 @@ export function DepartmentView() {
             <div className="glass h-[84px] animate-pulse opacity-60" />
           )}
         </Rise>
+        {staff && mode === "accounts" && <HandoverLink key={staff.no} slug={slug} className="mt-3" />}
       </section>
 
       <section aria-labelledby="lists">

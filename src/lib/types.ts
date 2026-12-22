@@ -136,7 +136,32 @@ export type MaintenanceReport = {
   updated_at: string;
 };
 
-export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "maintenance_reports";
+/** out = finishing the shift, in = starting it. */
+export type HandoverRole = "out" | "in";
+
+/** One nurse's side of a shift endorsement (see src/lib/handover.ts). */
+export type Handover = {
+  id: string;
+  department_id: string;
+  department_name: string;
+  role: HandoverRole;
+  employee_id: string;
+  employee_name: string;
+  employee_no: string;
+  /** This nurse's own code, shown only on their phone. */
+  code: string;
+  expires_at: string;
+  /** The row whose code this nurse typed. */
+  peer_id: string | null;
+  peer_at: string | null;
+  attempts: number;
+  cancelled: boolean;
+  sort: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "maintenance_reports" | "shift_handovers";
 
 export type Stats = {
   generated_at: string;
