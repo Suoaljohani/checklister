@@ -4,10 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run test:medcheck && node scripts/prepare-medcheck-ocr.mjs && next build",
+    "build": "next build",
     "start": "next start",
-    "lint": "eslint",
-    "test:medcheck": "node --experimental-strip-types --test tests/medcheck.test.mts"
+    "lint": "eslint"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -22,9 +21,7 @@
     "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "signature_pad": "^5.1.4",
-    "html5-qrcode": "2.3.8",
-    "tesseract.js": "6.0.1"
+    "signature_pad": "^5.1.4"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

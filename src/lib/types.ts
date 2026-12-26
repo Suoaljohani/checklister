@@ -83,8 +83,6 @@ export type Settings = {
   copyright_owner: string;
   timezone: string;
   admin_password_hash?: string;
-  /** Medication module: days before expiry for urgent / near / monitor alerts. */
-  medcheck_alerts?: { urgent: number; near: number; monitor: number };
 };
 
 export type Employee = {
@@ -121,21 +119,6 @@ export type NewsPost = {
   created_at: string;
 };
 
-export type MaintenanceReport = {
-  id: string;
-  department_id: string;
-  department_name: string;
-  device_name: string;
-  description: string;
-  urgency: "routine" | "urgent";
-  status: "new" | "maintenance_contacted" | "in_progress" | "resolved";
-  reporter_id: string;
-  reporter_name: string;
-  admin_note: string;
-  created_at: string;
-  updated_at: string;
-};
-
 /** out = finishing the shift, in = starting it. */
 export type HandoverRole = "out" | "in";
 
@@ -161,7 +144,7 @@ export type Handover = {
   updated_at: string;
 };
 
-export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "maintenance_reports" | "shift_handovers";
+export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "shift_handovers";
 
 export type Stats = {
   generated_at: string;

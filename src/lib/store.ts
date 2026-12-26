@@ -4,10 +4,10 @@ import path from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
-import type { Checklist, Department, Employee, EntityName, Handover, MaintenanceReport, NewsPost, Settings, Submission } from "./types";
+import type { Checklist, Department, Employee, EntityName, Handover, NewsPost, Settings, Submission } from "./types";
 
-type Row = Department | Checklist | Submission | Employee | NewsPost | MaintenanceReport | Handover;
-type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; maintenance_reports: MaintenanceReport; shift_handovers: Handover };
+type Row = Department | Checklist | Submission | Employee | NewsPost | Handover;
+type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; shift_handovers: Handover };
 
 export type SubmissionQuery = {
   checklist_id?: string;
@@ -39,7 +39,6 @@ const ORDER: Record<EntityName, { col: string; asc: boolean }> = {
   submissions: { col: "submitted_at", asc: false },
   employees: { col: "name", asc: true },
   news: { col: "created_at", asc: false },
-  maintenance_reports: { col: "created_at", asc: false },
   shift_handovers: { col: "created_at", asc: false },
 };
 
@@ -110,7 +109,6 @@ type FileDb = {
   submissions: Submission[];
   employees: Employee[];
   news: NewsPost[];
-  maintenance_reports: MaintenanceReport[];
   shift_handovers: Handover[];
   settings: Settings;
 };
@@ -144,7 +142,6 @@ class FileStore implements Store {
       this.cache = JSON.parse(await fs.readFile(this.file, "utf8")) as FileDb;
       this.cache.employees ??= [];
       this.cache.news ??= [];
-      this.cache.maintenance_reports ??= [];
       this.cache.shift_handovers ??= [];
     } catch {
       this.cache = {
@@ -153,7 +150,6 @@ class FileStore implements Store {
         submissions: [],
         employees: previewStaff(),
         news: [],
-        maintenance_reports: [],
         shift_handovers: [],
         settings: defaultSettings,
       };
