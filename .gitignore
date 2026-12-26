@@ -41,6 +41,3 @@ yarn-error.log*
 next-env.d.ts
 /.data
 !.env.example
-
-# OCR worker/core copied from node_modules at build time (scripts/prepare-medcheck-ocr.mjs)
-/public/medcheck-ocr/

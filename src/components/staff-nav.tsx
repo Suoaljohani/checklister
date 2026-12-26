@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { House, LayoutDashboard, SquareCheckBig, TriangleAlert } from "lucide-react";
+import { House, LayoutDashboard, SquareCheckBig } from "lucide-react";
 import { cx } from "@/lib/utils";
 
 export const LAST_DEPT = "chk_last_dept";
@@ -23,7 +23,6 @@ export function StaffNav() {
 
   const onLists = path.startsWith("/d/");
   const items = [
-    { href: "/maintenance", label: "بلاغ عطل", sub: "Report", icon: TriangleAlert, active: path.startsWith("/maintenance") },
     { href: "/admin", label: "الإدارة", sub: "Admin", icon: LayoutDashboard, active: false },
     { href: dept, label: "القوائم", sub: "Checklists", icon: SquareCheckBig, active: onLists, center: true },
     { href: "/", label: "الرئيسية", sub: "Home", icon: House, active: path === "/" },
