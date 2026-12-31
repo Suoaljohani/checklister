@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, Camera, KeyRound, LoaderCircle, CalendarDays, Check, CheckCheck, CircleAlert, CircleCheck, Clock3, Lock, RotateCcw, Sun, UserRound, X } from "lucide-react";
+import { AdminNotes } from "@/components/admin-notes";
 import { HospitalBadge } from "@/components/brand";
 import { HandoverLink } from "@/components/handover-link";
 import { useNow } from "@/components/clock";
@@ -36,6 +37,7 @@ export function ChecklistForm() {
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const [signing, setSigning] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [noteCheck, setNoteCheck] = useState(0);
   const [serverError, setServerError] = useState("");
   const [done, setDone] = useState<{ at: string; flagged: boolean } | null>(null);
 
@@ -141,6 +143,8 @@ export function ChecklistForm() {
         return;
       }
       if (!r.ok) {
+        // A note was sent while the form was open: show it, keep the answers.
+        if (j.unread) setNoteCheck((n) => n + 1);
         // Shift rules (409 already checked, 403 not your shift, 422 outside time): refresh the shift card too.
         if (j.duplicate || j.not_allowed || j.outside) load(unlock);
         throw new Error(j.error_ar ? `${j.error} · ${j.error_ar}` : j.error || "Could not submit");
@@ -190,6 +194,7 @@ export function ChecklistForm() {
 
   return (
     <main className="mx-auto w-full max-w-2xl px-4 pt-[max(16px,env(safe-area-inset-top))] sm:px-6">
+      {staff && data && !done && <AdminNotes checklistId={id} slug={slug} refresh={noteCheck} />}
       <header className="flex items-center gap-3 py-4">
         <Link href={`/d/${slug}`} className="btn btn-ghost btn-sm btn-icon" aria-label="Back">
           <ArrowLeft className="h-4 w-4" />

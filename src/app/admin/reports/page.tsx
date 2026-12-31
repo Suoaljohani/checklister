@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { FileSpreadsheet, FileText, FileType2, LoaderCircle } from "lucide-react";
-import { PAGE, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import { PAGE, recordCount, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
 import { EASE } from "@/components/motion";
 import type { Checklist, Department, Settings, Submission } from "@/lib/types";
-import { currentMonth, monthRange } from "@/lib/utils";
-import { addPhotos, adminPhotos, loadRecords, needsPhotos } from "@/lib/load-records";
+import { currentMonth } from "@/lib/utils";
+import { addPhotos, adminPhotos, loadMonth, needsPhotos } from "@/lib/load-records";
 import { useToast } from "../admin-shell";
 import { PageTitle, useData } from "../use-data";
 
@@ -25,7 +25,6 @@ export default function ReportsPage() {
 
 
   const chkId = picked || checklists?.[0]?.id || "";
-  const range = monthRange(month || currentMonth());
   const checklist = checklists?.find((c) => c.id === chkId);
   const [subs, setSubs] = useState<Submission[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
@@ -40,7 +39,7 @@ export default function ReportsPage() {
     setLoadErr("");
     setPhotoProgress("");
     (async () => {
-      const rows = await loadRecords(chkId, range.from, range.to);
+      const rows = await loadMonth(checklist, month || currentMonth());
       if (!live) return;
       setSubs(rows);
       const targets = needsPhotos(checklist, rows);
@@ -54,7 +53,7 @@ export default function ReportsPage() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the checklist or month changes
-  }, [chkId, range.from, range.to, checklist?.id]);
+  }, [chkId, month, checklist?.id]);
   const input: ReportInput | null = useMemo(
     () =>
       checklist && settings && subs
@@ -63,7 +62,7 @@ export default function ReportsPage() {
             department: deps?.find((d) => d.id === checklist.department_id),
             settings,
             month,
-            rows: [...subs].sort((a, b) => (a.submitted_at < b.submitted_at ? -1 : 1)),
+            rows: subs,
           }
         : null,
     [checklist, settings, subs, deps, month],
@@ -126,7 +125,7 @@ export default function ReportsPage() {
         {loadErr ? (
           <span className="text-danger">Could not load this month: {loadErr}</span>
         ) : input ? (
-          `${input.rows.length} record${input.rows.length === 1 ? "" : "s"} · ${pages.length} page${pages.length === 1 ? "" : "s"} · preview of the PDF${photoProgress ? ` · ${photoProgress}` : ""}`
+          `${recordCount(input.rows)} · ${pages.length} page${pages.length === 1 ? "" : "s"} · preview of the PDF${photoProgress ? ` · ${photoProgress}` : ""}`
         ) : (
           "Loading…"
         )}

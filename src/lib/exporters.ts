@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReportInput } from "@/components/paper-form";
-import { formatValue, isGrid, isOutOfRange, recordDay, recordShift, valueFields, zoned } from "./utils";
+import { formatValue, isGrid, isOutOfRange, NC, recordDay, recordShift, valueFields, zoned } from "./utils";
 
 function fileBase(r: ReportInput) {
   const t = r.checklist.title_en.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 60);
@@ -138,16 +138,17 @@ export async function exportExcel(r: ReportInput) {
     const row = ws.addRow([
       z.date,
       z.day,
-      z.time,
+      s.missed ? NC : z.time,
       recordShift(s),
       ...fields.map((f) => {
+        if (s.missed) return NC;
         const v = s.values[f.key];
         return f.type === "number" && typeof v === "number" ? v : formatValue(f, v);
       }),
       s.employee_name,
       s.employee_no,
       s.note,
-      s.flagged ? "Out of range" : "OK",
+      s.missed ? "Not checked" : s.flagged ? "Out of range" : "OK",
       "",
     ]);
     row.height = 34;
@@ -159,6 +160,7 @@ export async function exportExcel(r: ReportInput) {
       const v = s.values[f.key];
       if (isOutOfRange(f, v) || ((f.type === "check" || f.type === "yesno") && v === false)) row.getCell(5 + i).font = { bold: true, color: { argb: "FFB4232F" } };
     });
+    if (s.missed) row.eachCell((cell, i) => i > 2 && (cell.font = { bold: true, color: { argb: "FFB4232F" } }));
     if (s.flagged) row.getCell(nCols - 1).font = { bold: true, color: { argb: "FFB4232F" } };
     if (s.signature) {
       const { w, h } = await imageSize(s.signature);
@@ -292,12 +294,12 @@ export async function exportWord(r: ReportInput) {
             children: [
               small(f.unit ? `${f.label_en} (${f.unit})` : f.label_en, { left: true }),
               ...(hasQty ? [small(f.qty ?? "")] : []),
-              ...cols.map((s) => small(s ? (f.type === "number" ? String(s.values[f.key] ?? "") : formatValue(f, s.values[f.key])) : "", { red: !!s && isBad(f, s.values[f.key]) })),
+              ...cols.map((s) => s?.missed ? small(NC, { red: true }) : small(s ? (f.type === "number" ? String(s.values[f.key] ?? "") : formatValue(f, s.values[f.key])) : "", { red: !!s && isBad(f, s.values[f.key]) })),
             ],
           }),
         );
       }
-      trs.push(new TableRow({ children: [small("NAME", { bold: true, left: true }), ...(hasQty ? [small("")] : []), ...cols.map((s) => small(s?.employee_name ?? ""))] }));
+      trs.push(new TableRow({ children: [small("NAME", { bold: true, left: true }), ...(hasQty ? [small("")] : []), ...cols.map((s) => (s?.missed ? small("Not checked", { red: true }) : small(s?.employee_name ?? "")))] }));
       trs.push(
         new TableRow({
           height: { value: 420, rule: "atLeast" },
@@ -307,7 +309,7 @@ export async function exportWord(r: ReportInput) {
       if (i > 0) out.push(new Paragraph({ pageBreakBefore: true, children: [] }));
       out.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: trs }));
     }
-    out.push(p("Shift: M = Morning · A = Afternoon · N = Night   ·   ✓ = available · ✗ = missing", { size: 15, color: "555555" }));
+    out.push(p("Shift: M = Morning · A = Afternoon · N = Night   ·   ✓ = available · ✗ = missing   ·   N/C = not checked", { size: 15, color: "555555" }));
     return out;
   };
 
@@ -347,7 +349,7 @@ export async function exportWord(r: ReportInput) {
     rows.push(
       new TableRow({
         height: { value: 380, rule: "atLeast" },
-        children: [cell(z.date), cell(z.dayShort), cell(z.time), ...fields.map((f) => cell(formatValue(f, s.values[f.key]), isBad(f, s.values[f.key]))), cell(s.employee_name), sig],
+        children: [cell(z.date), cell(z.dayShort), cell(s.missed ? `Shift ${recordShift(s)}` : z.time, s.missed), ...fields.map((f) => (s.missed ? cell(NC, true) : cell(formatValue(f, s.values[f.key]), isBad(f, s.values[f.key])))), cell(s.missed ? "Not checked" : s.employee_name, s.missed), sig],
       }),
     );
   }

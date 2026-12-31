@@ -103,6 +103,15 @@ export function recordShift(r: { submitted_at: string; shift_code?: string | nul
   return r.shift_code ?? shiftOf(r.submitted_at);
 }
 
+/** "ديسمبر 2026 · December 2026" */
+export function monthNames(m: string) {
+  const name = (locale: string) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+  return `${name("ar-u-ca-gregory-nu-latn")} · ${name("en-GB")}`;
+}
+
+/** Printed in reports where a required check was not made. */
+export const NC = "N/C";
+
 /** dd/mm of a record's operating day (a 01:00 night check belongs to the date before). */
 export function recordDay(r: { submitted_at: string; shift_date?: string | null }) {
   if (r.shift_date) return `${r.shift_date.slice(8, 10)}/${r.shift_date.slice(5, 7)}`;

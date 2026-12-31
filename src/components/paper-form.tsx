@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { forwardRef } from "react";
 import type { Checklist, Department, Field, Settings, Submission } from "@/lib/types";
-import { formatValue, isGrid, isOutOfRange, recordDay, recordShift, shiftOf, valueFields, zoned } from "@/lib/utils";
+import { formatValue, isGrid, isOutOfRange, NC, recordDay, recordShift, shiftOf, valueFields, zoned } from "@/lib/utils";
 
 export const PAGE = {
   portrait: { w: 794, h: 1123, rows: 31, rowH: 23 },
@@ -43,6 +43,13 @@ function chunk<T>(list: T[], per: number) {
   const out: T[][] = [];
   for (let i = 0; i < Math.max(list.length, 1); i += per) out.push(list.slice(i, i + per));
   return out;
+}
+
+/** "12 records · 3 N/C" */
+export function recordCount(rows: Submission[]) {
+  const nc = rows.filter((r) => r.missed).length;
+  const n = rows.length - nc;
+  return `${n} record${n === 1 ? "" : "s"}${nc ? ` · ${nc} N/C` : ""}`;
 }
 
 export function photosOf(r: ReportInput): Photo[] {
@@ -245,13 +252,13 @@ function TableBody({ checklist: c, pageRows }: PageProps & { pageRows: (Submissi
               <tr key={r.id}>
                 <td style={td}>{z.date}</td>
                 <td style={td}>{z.dayShort}</td>
-                <td style={td}>{z.time}</td>
+                <td style={{ ...td, ...(r.missed ? RED : {}) }}>{r.missed ? `Shift ${recordShift(r)}` : z.time}</td>
                 {fields.map((f) => (
                   <td key={f.key} style={{ ...td, ...valueStyle(f, r) }}>
-                    {formatValue(f, r.values[f.key])}
+                    {r.missed ? NC : formatValue(f, r.values[f.key])}
                   </td>
                 ))}
-                <td style={{ ...td, fontSize: 11, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.employee_name}</td>
+                <td style={{ ...td, fontSize: 11, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...(r.missed ? RED : {}) }}>{r.missed ? "Not checked" : r.employee_name}</td>
                 <td style={{ ...td, padding: "1px 4px" }}>
                   {r.signature && (
                     <img src={r.signature} alt="" style={{ display: "block", margin: "0 auto", maxHeight: P.rowH - 3, maxWidth: "100%", objectFit: "contain" }} />
@@ -262,15 +269,28 @@ function TableBody({ checklist: c, pageRows }: PageProps & { pageRows: (Submissi
           })}
         </tbody>
       </table>
+      <MissedNote rows={pageRows} />
       <RangeNote c={c} />
     </>
   );
 }
 
+const RED: React.CSSProperties = { color: "#b4232f", fontWeight: 700 };
+
+function MissedNote({ rows }: { rows: (Submission | null)[] }) {
+  if (!rows.some((r) => r?.missed)) return null;
+  return (
+    <div style={{ textAlign: "center", fontSize: 11, marginTop: 5 }}>
+      <span style={RED}>{NC}</span> = Not checked <span style={{ fontFamily: arabic }}>· لم يتم التشييك</span>
+    </div>
+  );
+}
+
 function valueStyle(f: Field, r: Submission): React.CSSProperties {
+  if (r.missed) return RED;
   const v = r.values[f.key];
   const bad = isOutOfRange(f, v) || ((f.type === "check" || f.type === "yesno") && v === false);
-  return bad ? { color: "#b4232f", fontWeight: 700 } : {};
+  return bad ? RED : {};
 }
 
 /* ---------------- Items down the side, entries across (paper grid) ---------------- */
@@ -334,8 +354,8 @@ function GridBody({ checklist: c, cols, fields }: PageProps & { cols: (Submissio
                 </td>
                 {hasQty && <td style={{ ...td, fontSize: 9.5 }}>{f.qty ?? ""}</td>}
                 {cols.map((s, i) => (
-                  <td key={i} style={{ ...td, ...(s ? valueStyle(f, s) : {}), fontSize: f.type === "text" ? 8.5 : 11, overflow: "hidden", wordBreak: "break-all" }}>
-                    {s ? (f.type === "number" ? String(s.values[f.key] ?? "") : formatValue(f, s.values[f.key])) : ""}
+                  <td key={i} style={{ ...td, ...(s ? valueStyle(f, s) : {}), fontSize: f.type === "text" && !s?.missed ? 8.5 : 11, overflow: "hidden", wordBreak: "break-all" }}>
+                    {s?.missed ? NC : s ? (f.type === "number" ? String(s.values[f.key] ?? "") : formatValue(f, s.values[f.key])) : ""}
                   </td>
                 ))}
               </tr>
@@ -347,8 +367,8 @@ function GridBody({ checklist: c, cols, fields }: PageProps & { cols: (Submissio
             </td>
             {hasQty && <td style={td} />}
             {cols.map((s, i) => (
-              <td key={i} style={{ ...td, height: 30, fontSize: 7.5, lineHeight: 1.1, overflow: "hidden", wordBreak: "break-word" }}>
-                {s?.employee_name ?? ""}
+              <td key={i} style={{ ...td, height: 30, fontSize: 7.5, lineHeight: 1.1, overflow: "hidden", wordBreak: "break-word", ...(s?.missed ? RED : {}) }}>
+                {s?.missed ? "Not checked" : (s?.employee_name ?? "")}
               </td>
             ))}
           </tr>
@@ -369,6 +389,7 @@ function GridBody({ checklist: c, cols, fields }: PageProps & { cols: (Submissio
         <span>Shift: M = Morning · A = Afternoon · N = Night</span>
         {c.fields.some((f) => f.type === "check") && <span>✓ = available · ✗ = missing</span>}
       </div>
+      <MissedNote rows={cols} />
       <RangeNote c={c} />
     </>
   );
