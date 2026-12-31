@@ -4,12 +4,14 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ExternalLink, Eye, EyeOff, Film, ImageIcon, LoaderCircle, Pin, PinOff, Plus, Trash2, Type, Upload } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Film, ImageIcon, LoaderCircle, Pin, PinOff, Plus, SlidersHorizontal, Trash2, Type, Upload } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { EASE } from "@/components/motion";
+import { exportPhoto, loadPhoto, NO_EDITS, type Edits, type Photo } from "@/lib/photo-edit";
 import { cx, zoned } from "@/lib/utils";
 import { useToast } from "../admin-shell";
 import { api, PageTitle, useData } from "../use-data";
+import { PhotoEditor } from "./photo-editor";
 
 type Post = {
   id: string;
@@ -30,26 +32,8 @@ const MAX_VIDEO_MB = 50;
 
 /* ---------- file helpers (run in the admin's browser) ---------- */
 
-async function shrinkImage(file: File) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * scale);
-    c.height = Math.round(img.naturalHeight * scale);
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Could not read the photo"))), "image/jpeg", 0.85));
-    return { blob, width: c.width, height: c.height };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-/** Size of the video and a cover image taken from it. */
-async function videoInfo(file: File) {
+/** Size of the video and a cover image taken from it, at the chosen second. */
+async function videoInfo(file: File, coverAt: number | null) {
   const url = URL.createObjectURL(file);
   try {
     const v = document.createElement("video");
@@ -61,7 +45,7 @@ async function videoInfo(file: File) {
       v.onloadedmetadata = () => ok();
       v.onerror = () => no(new Error("This video format can't be read here. Use MP4."));
     });
-    v.currentTime = Math.min(0.5, (v.duration || 1) / 2);
+    v.currentTime = coverAt ?? Math.min(0.5, (v.duration || 1) / 2);
     await new Promise<void>((ok) => {
       v.onseeked = () => ok();
       setTimeout(ok, 3000);
@@ -216,13 +200,28 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [err, setErr] = useState("");
+  // The chosen photo is kept untouched, so it can be edited again before posting.
+  const [edits, setEdits] = useState<Edits>(NO_EDITS);
+  const [edited, setEdited] = useState<Photo | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [length, setLength] = useState(0);
+  const [cover, setCover] = useState<number | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const kind: "image" | "video" | "text" = !file ? "text" : file.type.startsWith("video/") ? "video" : "image";
 
-  function reset() {
+  function choose(f: File | null) {
     if (preview) URL.revokeObjectURL(preview);
-    setFile(null);
-    setPreview("");
+    setFile(f);
+    setPreview(f ? URL.createObjectURL(f) : "");
+    setEdits(NO_EDITS);
+    setEdited(null);
+    setCover(null);
+    setLength(0);
+  }
+
+  function reset() {
+    choose(null);
     setCaption("");
     setPinned(false);
     setProgress(0);
@@ -234,9 +233,7 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
     if (!f) return;
     if (!/^image\/(jpeg|png|webp|heic|heif)$|^video\/(mp4|webm|quicktime)$/.test(f.type)) return setErr("Use a photo (JPG, PNG) or a video (MP4, MOV).");
     if (f.type.startsWith("video/") && f.size > MAX_VIDEO_MB * 1024 * 1024) return setErr(`Video is too large. Max ${MAX_VIDEO_MB} MB (about 1–2 minutes from a phone).`);
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+    choose(f);
   }
 
   async function post() {
@@ -246,12 +243,12 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
     try {
       let body: Record<string, unknown> = { kind, caption, pinned, bg };
       if (kind === "image" && file) {
-        const img = await shrinkImage(file);
+        const img = edited ?? (await exportPhoto(await loadPhoto(file), NO_EDITS));
         const path = await upload(img.blob, setProgress);
         body = { ...body, media_path: path, width: img.width, height: img.height };
       }
       if (kind === "video" && file) {
-        const info = await videoInfo(file);
+        const info = await videoInfo(file, cover);
         if (info.duration > 180) throw new Error("Video is longer than 3 minutes. Please trim it.");
         const poster = info.poster ? await upload(info.poster, () => {}) : "";
         const path = await upload(file, setProgress);
@@ -268,9 +265,10 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
   }
 
   return (
+    <>
     <Modal
       open={open}
-      onClose={() => !busy && (reset(), onClose())}
+      onClose={() => !busy && !editing && (reset(), onClose())}
       title="New post · خبر جديد"
       footer={
         <>
@@ -294,8 +292,11 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
             className="relative grid aspect-[9/14] w-full place-items-center overflow-hidden rounded-2xl border border-dashed border-ink/25 bg-black/30 text-ink-3"
             style={kind === "text" ? { background: bg } : undefined}
           >
-            {kind === "image" && <img src={preview} alt="" className="h-full w-full object-cover" />}
-            {kind === "video" && <video src={preview} className="h-full w-full object-cover" muted autoPlay loop playsInline />}
+            {/* Whole photo, as staff see it in the feed */}
+            {kind === "image" && <img src={preview} alt="" className="absolute inset-0 h-full w-full object-contain" />}
+            {kind === "video" && (
+              <video ref={video} src={preview} className="absolute inset-0 h-full w-full object-contain" muted autoPlay loop playsInline onLoadedMetadata={(e) => setLength(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} />
+            )}
             {kind === "text" && (
               <span className="flex flex-col items-center gap-2 p-4 text-center text-[13px] text-white/90">
                 {caption ? <span className="line-clamp-6 text-[15px] font-bold" dir="auto">{caption}</span> : <><Upload className="h-7 w-7" /> Tap to add a photo or video<br />or just write text</>}
@@ -303,8 +304,35 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
             )}
           </button>
           <input ref={input} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" className="hidden" onChange={(e) => (pick(e.target.files?.[0]), (e.target.value = ""))} />
+          {kind === "image" && (
+            <button type="button" className="btn btn-primary btn-sm mt-2 w-full" onClick={() => setEditing(true)} disabled={busy}>
+              <SlidersHorizontal className="h-4 w-4" /> تعديل الصورة · Edit
+            </button>
+          )}
+          {kind === "video" && length > 0 && (
+            <label className="mt-2 block text-[12px] text-ink-2">
+              غلاف الفيديو · Cover
+              <input
+                type="range"
+                className="mt-1 h-6 w-full accent-[#2fd3e0]"
+                min={0}
+                max={Math.max(0, length - 0.1)}
+                step={0.1}
+                value={cover ?? Math.min(0.5, length / 2)}
+                disabled={busy}
+                onChange={(e) => {
+                  const t = Number(e.target.value);
+                  setCover(t);
+                  if (video.current) {
+                    video.current.pause();
+                    video.current.currentTime = t;
+                  }
+                }}
+              />
+            </label>
+          )}
           {file && (
-            <button type="button" className="mt-2 w-full text-[12px] text-ink-3 underline" onClick={() => (preview && URL.revokeObjectURL(preview), setFile(null), setPreview(""))} disabled={busy}>
+            <button type="button" className="mt-2 w-full text-[12px] text-ink-3 underline" onClick={() => choose(null)} disabled={busy}>
               Remove file (text-only post)
             </button>
           )}
@@ -337,5 +365,20 @@ function Composer({ open, onClose, onDone }: { open: boolean; onClose: () => voi
         </div>
       </div>
     </Modal>
+      {editing && file && (
+        <PhotoEditor
+          file={file}
+          initial={edits}
+          onClose={() => setEditing(false)}
+          onSave={(photo, e) => {
+            URL.revokeObjectURL(preview);
+            setPreview(URL.createObjectURL(photo.blob));
+            setEdited(photo);
+            setEdits(e);
+            setEditing(false);
+          }}
+        />
+      )}
+    </>
   );
 }
