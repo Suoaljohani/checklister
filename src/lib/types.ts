@@ -52,6 +52,8 @@ export type Checklist = {
   locked?: boolean;
   /** Shift windows. Null or empty = not shift-controlled (works as before). */
   shifts?: ShiftWindow[] | null;
+  /** Weekdays (0 = Sunday) it must be checked on. Null = every day, [] = missed checks are not marked. */
+  required_days?: number[] | null;
   sort: number;
   active: boolean;
   created_at: string;
@@ -73,6 +75,8 @@ export type Submission = {
   /** Shift-controlled checklists only: the shift and its operating date (YYYY-MM-DD). */
   shift_code?: ShiftCode | null;
   shift_date?: string | null;
+  /** Report rows only, never stored: a required check nobody made (N/C). */
+  missed?: boolean;
   flagged: boolean;
   note: string;
 };
@@ -95,6 +99,8 @@ export type Employee = {
   password_hash?: string;
   /** Shifts this employee may check. Null = all shifts. */
   allowed_shifts?: ShiftCode[] | null;
+  /** Checklists counted in this employee's statistics. Null = all. Does not limit what they may check. */
+  tracked_checklists?: string[] | null;
   active: boolean;
   sort: number;
   created_at: string;
@@ -115,6 +121,20 @@ export type NewsPost = {
   bg: string;
   pinned: boolean;
   active: boolean;
+  sort: number;
+  created_at: string;
+};
+
+/** Admin note about a record. Must be confirmed before the employee's next check of that list. */
+export type CheckNote = {
+  id: string;
+  submission_id: string;
+  checklist_id: string;
+  employee_id: string;
+  /** When the check the note is about was made. */
+  record_at: string;
+  text: string;
+  read_at: string | null;
   sort: number;
   created_at: string;
 };
@@ -144,7 +164,7 @@ export type Handover = {
   updated_at: string;
 };
 
-export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "shift_handovers";
+export type EntityName = "departments" | "checklists" | "submissions" | "employees" | "news" | "shift_handovers" | "check_notes";
 
 export type Stats = {
   generated_at: string;

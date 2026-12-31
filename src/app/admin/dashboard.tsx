@@ -9,6 +9,7 @@ import { Counter, Ring } from "@/components/ring";
 import { EASE, Rise } from "@/components/motion";
 import type { Stats } from "@/lib/types";
 import { cx, zoned } from "@/lib/utils";
+import { EmployeeAccount } from "./employee-account";
 import { PageTitle, useData } from "./use-data";
 
 export function Dashboard() {
@@ -36,6 +37,8 @@ export function Dashboard() {
           tint={data?.totals.flagged_month ? "#E0475B" : "#04A67A"}
         />
       </div>
+
+      <EmployeeAccount />
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Rise i={4} className="glass p-5">

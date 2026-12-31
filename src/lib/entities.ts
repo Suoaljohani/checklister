@@ -4,7 +4,7 @@ import type { Checklist, Department, Employee, EntityName, Field, FieldValue, Su
 import { slugify, uid } from "./utils";
 
 /** Entities handled by the generic admin routes (news has its own routes). */
-export function isEntity(e: string): e is Exclude<EntityName, "news" | "shift_handovers"> {
+export function isEntity(e: string): e is Exclude<EntityName, "news" | "shift_handovers" | "check_notes"> {
   return e === "departments" || e === "checklists" || e === "submissions" || e === "employees";
 }
 
@@ -13,6 +13,19 @@ type Out = { row: Partial<Department | Checklist | Submission | Employee> } | { 
 
 const str = (v: unknown, max = 200) => (v === undefined || v === null ? "" : String(v).trim().slice(0, max));
 const num = (v: unknown) => (v === "" || v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
+
+/** Weekdays 0–6; all seven = null (every day). Undefined stays undefined (never set). */
+function cleanDays(v: unknown) {
+  if (!Array.isArray(v)) return v === undefined ? undefined : null;
+  const days = [0, 1, 2, 3, 4, 5, 6].filter((d) => v.includes(d));
+  return days.length === 7 ? null : days;
+}
+
+/** Nothing chosen = null (all). */
+function cleanIds(v: unknown) {
+  const ids = Array.isArray(v) ? [...new Set(v.map((x) => str(x, 80)).filter(Boolean))].slice(0, 200) : [];
+  return ids.length ? ids : null;
+}
 
 function fields(v: unknown): Field[] | string {
   if (!Array.isArray(v) || !v.some((f) => (f as In)?.type !== "heading")) return "Add at least one field";
@@ -47,7 +60,7 @@ function fields(v: unknown): Field[] | string {
   return out;
 }
 
-export function sanitize(entity: Exclude<EntityName, "news" | "shift_handovers">, b: In, existing: Department | Checklist | Submission | Employee | null): Out {
+export function sanitize(entity: Exclude<EntityName, "news" | "shift_handovers" | "check_notes">, b: In, existing: Department | Checklist | Submission | Employee | null): Out {
   const now = new Date().toISOString();
   if (entity === "departments") {
     const e = existing as Department | null;
@@ -95,6 +108,7 @@ export function sanitize(entity: Exclude<EntityName, "news" | "shift_handovers">
         orientation: (b.orientation ?? e?.orientation) === "landscape" ? "landscape" : "portrait",
         lock_hash,
         shifts,
+        required_days: cleanDays(b.required_days === undefined ? e?.required_days : b.required_days),
         layout: ((l) => (l === "grid" || l === "table" ? l : null))(b.layout === undefined ? e?.layout : b.layout),
         sort: num(b.sort ?? e?.sort) ?? 0,
         active: b.active === undefined ? (e?.active ?? true) : Boolean(b.active),
@@ -121,6 +135,7 @@ export function sanitize(entity: Exclude<EntityName, "news" | "shift_handovers">
         employee_no,
         job_title: str(b.job_title ?? e?.job_title, 60),
         allowed_shifts: allowed,
+        tracked_checklists: cleanIds(b.tracked_checklists === undefined ? e?.tracked_checklists : b.tracked_checklists),
         password_hash: pw ? hashPassword(pw.slice(0, 100)) : e?.password_hash,
         active: b.active === undefined ? (e?.active ?? true) : Boolean(b.active),
         sort: num(b.sort ?? e?.sort) ?? 0,

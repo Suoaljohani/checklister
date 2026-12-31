@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Download, ExternalLink, FileText, LoaderCircle, RefreshCw } from "lucide-react";
 import { HospitalBadge } from "@/components/brand";
 import { Icon } from "@/components/icon";
-import { ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import { recordCount, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
 import { addPhotos, needsPhotos } from "@/lib/load-records";
 import { currentMonth, zoned } from "@/lib/utils";
 
@@ -116,7 +116,7 @@ export function ReportView() {
                 {data && <span>{data.department?.name_en}</span>}
                 {data && (
                   <span>
-                    {data.rows.length} record{data.rows.length === 1 ? "" : "s"}
+                    {recordCount(data.rows)}
                   </span>
                 )}
                 {at && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { reportRange, withMissed } from "./slots";
 import type { Checklist, Submission } from "./types";
 
 /*
@@ -29,7 +30,17 @@ export function slices(from: string, to: string, n = 4) {
   return out;
 }
 
-export async function loadRecords(checklistId: string, from: string, to: string) {
+/** A month's records, oldest first, with an N/C row for each missed check. */
+export async function loadMonth(c: Checklist, month: string) {
+  const { from, to } = reportRange(month);
+  const [rows, earlier] = await Promise.all([
+    loadRecords(c.id, from, to),
+    json<Submission[]>(`/api/admin/submissions?checklist=${encodeURIComponent(c.id)}&to=${from}&limit=1`),
+  ]);
+  return withMissed(c, rows, month, earlier.length > 0, new Date());
+}
+
+async function loadRecords(checklistId: string, from: string, to: string) {
   const parts = await Promise.all(
     slices(from, to).map((s) =>
       json<Submission[]>(`/api/admin/submissions?signatures=1&checklist=${encodeURIComponent(checklistId)}&from=${s.from}&to=${s.to}&limit=5000`),

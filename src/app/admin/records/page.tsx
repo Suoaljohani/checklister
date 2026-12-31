@@ -2,13 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Camera, CircleAlert, Pencil, Search, Trash2 } from "lucide-react";
+import { Camera, CircleAlert, MessageSquareWarning, Pencil, Search, Trash2 } from "lucide-react";
 import { Modal } from "@/components/modal";
-import type { Checklist, FieldValue, Submission } from "@/lib/types";
+import type { CheckNote, Checklist, FieldValue, Submission } from "@/lib/types";
 import { currentMonth, cx, formatValue, isOutOfRange, monthRange, recordShift, zoned } from "@/lib/utils";
 import { adminPhotos } from "@/lib/load-records";
 import { useToast } from "../admin-shell";
 import { api, PageTitle, useData } from "../use-data";
+import { NoteDialog } from "./note-dialog";
 
 export default function RecordsPage() {
   const toast = useToast();
@@ -22,6 +23,9 @@ export default function RecordsPage() {
   const url = `/api/admin/submissions?${chk ? `signatures=1&checklist=${chk}` : "signatures=0"}${range ? `&from=${range.from}&to=${range.to}` : ""}`;
   const { data, reload, setData } = useData<Submission[]>(url, 15000);
   const [edit, setEdit] = useState<Submission | null>(null);
+  const { data: notes, reload: reloadNotes } = useData<CheckNote[]>("/api/admin/notes", 15000);
+  const [noteFor, setNoteFor] = useState<Submission | null>(null);
+  const notesOf = (id: string) => (notes ?? []).filter((n) => n.submission_id === id);
   const [photo, setPhoto] = useState<{ src: string; title: string } | null>(null);
 
   const byId = useMemo(() => new Map((checklists ?? []).map((c) => [c.id, c])), [checklists]);
@@ -138,6 +142,12 @@ export default function RecordsPage() {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
+                        <button className="btn btn-ghost btn-sm btn-icon relative" onClick={() => setNoteFor(r)} aria-label="Note to employee" title="ملاحظة للموظف">
+                          <MessageSquareWarning className="h-4 w-4" />
+                          {notesOf(r.id).length > 0 && (
+                            <span className={cx("absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full", notesOf(r.id).some((n) => !n.read_at) ? "bg-warn" : "bg-green")} />
+                          )}
+                        </button>{" "}
                         <button className="btn btn-ghost btn-sm btn-icon" onClick={() => setEdit(r)} aria-label="Edit">
                           <Pencil className="h-4 w-4" />
                         </button>{" "}
@@ -167,6 +177,10 @@ export default function RecordsPage() {
             <img src={photo.src} alt="Attached photo" className="mx-auto max-h-[70vh] w-auto rounded-xl" />
           ))}
       </Modal>
+
+      {noteFor && (
+        <NoteDialog sub={noteFor} title={byId.get(noteFor.checklist_id)?.title_en ?? ""} notes={notesOf(noteFor.id)} onClose={() => setNoteFor(null)} onChange={reloadNotes} />
+      )}
 
       <EditRecord
         sub={edit}

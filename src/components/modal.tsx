@@ -12,6 +12,7 @@ export function Modal({
   children,
   footer,
   wide,
+  required,
 }: {
   open: boolean;
   onClose: () => void;
@@ -19,6 +20,8 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   wide?: boolean;
+  /** Can only be left through its own buttons: no close button. */
+  required?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -54,9 +57,11 @@ export function Modal({
           >
             <div className="flex items-center justify-between gap-4 border-b border-ink/5 px-5 py-4">
               <h2 className="text-[18px] font-semibold tracking-tight">{title}</h2>
-              <button className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close">
-                <X className="h-4 w-4" />
-              </button>
+              {!required && (
+                <button className="btn btn-ghost btn-sm btn-icon" onClick={onClose} aria-label="Close">
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
             <div className="scroll-thin overflow-y-auto px-5 py-5">{children}</div>
             {footer && (

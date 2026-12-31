@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Info, Pencil, Plus, Search, Trash2, UserCheck, UserX } from "lucide-react";
 import { Modal } from "@/components/modal";
 import { EASE } from "@/components/motion";
-import type { Employee } from "@/lib/types";
+import type { Checklist, Employee } from "@/lib/types";
 import { cx } from "@/lib/utils";
 import { SHIFT_CODES, SHIFT_NAMES } from "@/lib/shifts";
 import { useToast } from "../admin-shell";
@@ -16,6 +16,7 @@ type Draft = Partial<Employee> & { password?: string };
 export default function StaffPage() {
   const toast = useToast();
   const { data, reload, setData } = useData<Employee[]>("/api/admin/employees");
+  const { data: checklists } = useData<Checklist[]>("/api/admin/checklists");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -239,6 +240,28 @@ export default function StaffPage() {
               </div>
               <p className="mt-1 text-[12px] text-ink-3">Only applies to checklists that are checked by shifts.</p>
             </div>
+            <fieldset className="sm:col-span-2">
+              <legend className="label">القوائم المحسوبة في إحصائيته · Counted in their statistics</legend>
+              <div className="scroll-thin max-h-56 overflow-y-auto rounded-2xl border border-ink/10 bg-white/[0.04] p-2">
+                {checklists?.filter((c) => c.active || draft.tracked_checklists?.includes(c.id)).map((c) => {
+                  const cur = draft.tracked_checklists ?? [];
+                  return (
+                    <label key={c.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-[14px] hover:bg-white/[0.05]">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0 accent-[#2fd3e0]"
+                        checked={cur.includes(c.id)}
+                        onChange={(x) => setDraft({ ...draft, tracked_checklists: x.target.checked ? [...cur, c.id] : cur.filter((y) => y !== c.id) })}
+                      />
+                      {c.title_en}
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[12px] text-ink-3" dir="rtl">
+                للإحصائية فقط، ولا تمنع الموظف من أي تشييك. إذا لم تحدد شيئاً تُحسب كل القوائم.
+              </p>
+            </fieldset>
             <label className="flex items-center gap-2 text-[14px] text-ink-2 sm:col-span-2">
               <input type="checkbox" className="h-4 w-4 accent-[#1691d0]" checked={draft.active ?? true} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
               Account is active (can sign in)

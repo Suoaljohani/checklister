@@ -11,6 +11,7 @@ import { TEMPLATES, type Template } from "@/lib/templates";
 import { cx, rangeLabel } from "@/lib/utils";
 import { useToast } from "../admin-shell";
 import { QrDialog, type QrKind } from "./qr-card";
+import { requiredDays } from "@/lib/slots";
 import { DEFAULT_SHIFTS, frequencyLabel, SHIFT_CODES, SHIFT_NAMES } from "@/lib/shifts";
 import { api, PageTitle, useData } from "../use-data";
 
@@ -609,6 +610,29 @@ function ShiftSettings({ d, setD }: { d: Draft; setD: (d: Draft) => void }) {
             {list.length ? `${frequencyLabel(list.length).en} · ${frequencyLabel(list.length).ar}. ` : ""}
             Times are Saudi time. A night window can pass midnight; a check after midnight counts for the night before.
           </p>
+          <div>
+            <p className="label mt-1">أيام التشييك المطلوبة · Required days</p>
+            <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+              {["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"].map((name, day) => {
+                const cur = requiredDays({ required_days: d.required_days, title_en: d.title_en ?? "" }) ?? [0, 1, 2, 3, 4, 5, 6];
+                const picked = cur.includes(day);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={picked}
+                    onClick={() => setD({ ...d, required_days: picked ? cur.filter((x) => x !== day) : [...cur, day] })}
+                    className={cx("btn btn-sm border px-1", picked ? "border-blue/40 bg-blue/10 text-blue" : "border-ink/10 bg-white/[0.06] text-ink-3")}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[12px] text-ink-3" dir="rtl">
+              الشفت الذي لا يُشيَّك في هذه الأيام يظهر N/C بالأحمر في الملف. لا يظهر N/C إذا لم تحدد أي يوم (مثل القوائم الأسبوعية).
+            </p>
+          </div>
         </div>
       )}
     </div>

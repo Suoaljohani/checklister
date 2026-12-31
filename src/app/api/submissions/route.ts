@@ -1,5 +1,6 @@
 import { accountsRequired, currentEmployee, isLocked, readUnlockToken, serverNow } from "@/lib/auth";
 import { nextShift, openShift, SHIFT_NAMES, shiftsOf } from "@/lib/shifts";
+import { unreadNotes } from "@/lib/notes";
 import { store } from "@/lib/store";
 import type { Employee, FieldValue, ShiftCode, Submission } from "@/lib/types";
 import { isFlagged, uid, zoned } from "@/lib/utils";
@@ -47,6 +48,8 @@ export async function POST(req: Request) {
     employee = e;
   }
   if (!name) return Response.json({ error: "Please enter your name" }, { status: 400 });
+  if (employee && (await unreadNotes(employee.id, checklist.id)).length)
+    return Response.json({ error: "Read the admin's note first", error_ar: "اطّلع على ملاحظة الإدارة أولاً", unread: true }, { status: 409 });
   const sig = body.signature ?? "";
   if (!sig.startsWith("data:image/png;base64,") || sig.length > MAX_SIGNATURE)
     return Response.json({ error: "A signature is required" }, { status: 400 });

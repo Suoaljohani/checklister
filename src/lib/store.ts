@@ -4,10 +4,10 @@ import path from "node:path";
 import { randomBytes, scryptSync } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { defaultSettings, seedChecklists, seedDepartments } from "./seed";
-import type { Checklist, Department, Employee, EntityName, Handover, NewsPost, Settings, Submission } from "./types";
+import type { CheckNote, Checklist, Department, Employee, EntityName, Handover, NewsPost, Settings, Submission } from "./types";
 
-type Row = Department | Checklist | Submission | Employee | NewsPost | Handover;
-type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; shift_handovers: Handover };
+type Row = Department | Checklist | Submission | Employee | NewsPost | Handover | CheckNote;
+type EntityMap = { departments: Department; checklists: Checklist; submissions: Submission; employees: Employee; news: NewsPost; shift_handovers: Handover; check_notes: CheckNote };
 
 export type SubmissionQuery = {
   checklist_id?: string;
@@ -40,6 +40,7 @@ const ORDER: Record<EntityName, { col: string; asc: boolean }> = {
   employees: { col: "name", asc: true },
   news: { col: "created_at", asc: false },
   shift_handovers: { col: "created_at", asc: false },
+  check_notes: { col: "created_at", asc: false },
 };
 
 function sortRows<T extends Row>(entity: EntityName, rows: T[]): T[] {
@@ -110,6 +111,7 @@ type FileDb = {
   employees: Employee[];
   news: NewsPost[];
   shift_handovers: Handover[];
+  check_notes: CheckNote[];
   settings: Settings;
 };
 
@@ -143,6 +145,7 @@ class FileStore implements Store {
       this.cache.employees ??= [];
       this.cache.news ??= [];
       this.cache.shift_handovers ??= [];
+      this.cache.check_notes ??= [];
     } catch {
       this.cache = {
         departments: seedDepartments,
@@ -151,6 +154,7 @@ class FileStore implements Store {
         employees: previewStaff(),
         news: [],
         shift_handovers: [],
+        check_notes: [],
         settings: defaultSettings,
       };
       await this.flush();
