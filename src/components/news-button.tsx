@@ -1,36 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { Clapperboard } from "lucide-react";
-import { cx } from "@/lib/utils";
+import { useLive } from "@/lib/use-live";
+import { useStored } from "@/lib/use-stored";
+import { FORWARD } from "./page-motion";
 
 const SEEN = "chk_news_seen";
 
-/** "News" pill for staff pages, with a dot when there are posts not seen yet. */
-/** `fallback` is shown instead while there is no news (or before it loads). */
-export function NewsButton({ className, fallback = null }: { className?: string; fallback?: React.ReactNode }) {
-  const [fresh, setFresh] = useState(false);
-  const [any, setAny] = useState(false);
-  useEffect(() => {
-    fetch("/api/news?meta=1", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((j: { latest: string; count: number }) => {
-        setAny(j.count > 0);
-        let seen = "";
-        try {
-          seen = localStorage.getItem(SEEN) ?? "";
-        } catch {}
-        setFresh(!!j.latest && j.latest > seen);
-      })
-      .catch(() => {});
-  }, []);
-  if (!any) return <>{fallback}</>;
+/** Way to the news, with a dot while there are posts this phone has not shown yet. Hidden while there is no news. */
+export function NewsButton() {
+  const { data } = useLive<{ latest: string; count: number }>("/api/news?meta=1");
+  const seen = useStored(SEEN);
+  if (!data?.count) return null;
+  const fresh = data.latest > (seen ?? "");
   return (
-    <Link href="/news" className={cx("btn btn-ghost btn-sm relative rounded-full", className)} aria-label={fresh ? "News, new posts" : "News"}>
-      <Clapperboard className="h-4 w-4" />
-      <span>الأخبار</span>
-      {fresh && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-er ring-2 ring-[#0a2b35]" aria-hidden />}
+    <Link href="/news" transitionTypes={FORWARD} className="btn btn-ghost btn-sm btn-icon tap" aria-label={fresh ? "الأخبار، يوجد جديد" : "الأخبار"}>
+      <Clapperboard className="h-5 w-5" strokeWidth={1.8} />
+      {fresh && <span className="absolute end-0.5 top-0.5 h-3 w-3 rounded-full bg-er ring-2 ring-white" aria-hidden />}
     </Link>
   );
 }

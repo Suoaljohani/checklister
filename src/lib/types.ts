@@ -178,6 +178,7 @@ export type Stats = {
     icon: string;
     color: string;
     department: string;
+    department_id: string;
     done_today: boolean;
     month_count: number;
     last_at: string | null;

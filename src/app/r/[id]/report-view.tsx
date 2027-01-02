@@ -1,14 +1,16 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Download, ExternalLink, FileText, LoaderCircle, RefreshCw } from "lucide-react";
+import { CalendarDays, Download, ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
+import { Bi } from "@/components/bi";
 import { HospitalBadge } from "@/components/brand";
 import { Icon } from "@/components/icon";
-import { recordCount, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import { ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import { counted } from "@/lib/arabic";
 import { addPhotos, needsPhotos } from "@/lib/load-records";
-import { currentMonth, zoned } from "@/lib/utils";
+import { errorText } from "@/lib/messages";
+import { currentMonth, cx, zoned } from "@/lib/utils";
 
 type Data = ReportInput & { generated_at: string };
 
@@ -32,7 +34,7 @@ export function ReportView() {
     fetch(`/api/public/report/${encodeURIComponent(id)}?${q}`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(j.error || "Could not load the report");
+        if (!r.ok) throw new Error(errorText(j.error, "تعذّر تحميل التقرير · Could not load the report"));
         // Photos come one record at a time (a month of them is too big for one response).
         const targets = needsPhotos(j.checklist, j.rows);
         if (targets.length)
@@ -68,7 +70,7 @@ export function ReportView() {
       setPngs(shots);
       const blob = await ex.buildPdf(data, shots);
       if (live) setPdf({ url: URL.createObjectURL(blob), name: ex.pdfName(data) });
-    })().catch(() => live && setError("Could not build the PDF"));
+    })().catch(() => live && setError("تعذّر تجهيز الملف · Could not build the PDF"));
     return () => {
       live = false;
     };
@@ -76,109 +78,109 @@ export function ReportView() {
 
   useEffect(() => () => void (pdf && URL.revokeObjectURL(pdf.url)), [pdf]);
 
+  function refresh() {
+    setError("");
+    setNonce((n) => n + 1);
+  }
+
   const c = data?.checklist;
+  const department = data?.department;
   const at = data ? zoned(data.generated_at) : null;
-  const ym = data?.month ?? month ?? currentMonth();
+  const ym = data?.month ?? (month || currentMonth());
+  const missed = data?.rows.filter((r) => r.missed).length ?? 0;
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-[max(16px,env(safe-area-inset-top))]">
+    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6">
       <header className="flex items-center justify-between gap-3 py-4">
-        <p className="flex items-center gap-2 text-[14px] text-ink-2">
-          <FileText className="h-4 w-4" /> Latest report · آخر تقرير
-        </p>
-        <HospitalBadge size={34} />
+        <HospitalBadge />
       </header>
 
       {error ? (
-        <div className="glass mt-6 p-8 text-center">
-          <p className="text-[17px] font-semibold">{error}</p>
-          <p className="mt-1 text-[14px] text-ink-3" dir="rtl">
-            تعذّر فتح التقرير. تأكد أن الرمز المطبوع حديث.
-          </p>
-        </div>
+        <main className="glass mt-4 p-7">
+          <h1 className="text-[20px] font-bold leading-snug">{error}</h1>
+          <p className="mt-2 text-ink-2">تأكد من الاتصال، وأن الرمز المطبوع حديث.</p>
+          <button className="btn btn-primary tap mt-5" onClick={refresh}>
+            <RefreshCw className="h-5 w-5" /> <Bi ar="حاول مرة أخرى" en="Try again" />
+          </button>
+        </main>
       ) : (
-        <>
-          <section className="glass flex items-start gap-4 p-4 sm:p-5">
-            <span
-              className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px] text-white"
-              style={c ? { background: `linear-gradient(145deg, ${c.color}, color-mix(in oklab, ${c.color} 55%, #283a83))` } : { background: "rgba(255,255,255,.08)" }}
-            >
-              {c && <Icon name={c.icon} className="h-7 w-7" />}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-balance text-[20px] font-semibold leading-tight">{c?.title_en ?? <span className="inline-block h-6 w-56 animate-pulse rounded bg-white/[0.08]" />}</h1>
-              {c?.title_ar && (
-                <p className="mt-1 text-[14px] text-ink-2" dir="rtl">
-                  {c.title_ar}
-                </p>
-              )}
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3">
-                {data && <span>{data.department?.name_en}</span>}
-                {data && (
-                  <span>
-                    {recordCount(data.rows)}
-                  </span>
-                )}
-                {at && (
-                  <span className="num">
-                    Updated {at.date} · {at.time}
-                  </span>
-                )}
-              </p>
-            </div>
+        <main>
+          <section className="glass p-5 sm:p-6">
+            {c && data ? (
+              <div className="flex items-start gap-4">
+                <span className="petal-shape grid h-14 w-14 shrink-0 place-items-center bg-white/80 text-blue [--r:22px] [--tight:7px]">
+                  <Icon name={c.icon} className="h-7 w-7" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-[clamp(20px,5.6vw,26px)] font-bold leading-[1.4] [text-wrap:balance]">{c.title_ar.trim() || c.title_en}</h1>
+                  {c.title_ar.trim() && (
+                    <p lang="en" className="en text-[15px] leading-snug text-ink-2">
+                      {c.title_en}
+                    </p>
+                  )}
+                  <p className="mt-2 text-[15px] text-ink-2">
+                    {department && (department.name_ar.trim() || department.name_en)}
+                    {"، "}
+                    {counted(data.rows.length - missed, "سجل واحد", "سجلان", "سجلات", "سجل")}
+                    {missed > 0 && ` و${counted(missed, "فترة فائتة", "فترتان فائتتان", "فترات فائتة", "فترة فائتة")}`}
+                  </p>
+                  {at && (
+                    <p className="text-[14px] text-ink-2">
+                      آخر تحديث <span className="num">{at.date}</span> الساعة <span className="num">{at.clock}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="skeleton h-24" role="status" aria-label="جارٍ التحميل" />
+            )}
           </section>
 
-          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
-            <a
-              className={`btn btn-primary h-[52px] ${pdf ? "" : "pointer-events-none opacity-60"}`}
-              href={pdf?.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-disabled={!pdf}
-            >
-              {pdf ? <ExternalLink className="h-4 w-4" /> : <LoaderCircle className="h-4 w-4 animate-spin" />} {pdf ? "Open PDF" : "Preparing PDF…"}
+          <div className="mt-3 grid grid-cols-[1fr_auto] gap-2.5 sm:grid-cols-[1fr_auto_auto_auto]">
+            <a className={cx("btn btn-primary tap", !pdf && "pointer-events-none opacity-60")} href={pdf?.url} target="_blank" rel="noreferrer" aria-disabled={!pdf}>
+              {pdf ? <ExternalLink className="h-5 w-5" /> : <LoaderCircle className="h-5 w-5 animate-spin" />}
+              {pdf ? <Bi ar="فتح PDF" en="Open" /> : <Bi ar="جارٍ التجهيز" en="Preparing" />}
             </a>
-            <a className={`btn btn-ghost h-[52px] ${pdf ? "" : "pointer-events-none opacity-60"}`} href={pdf?.url} download={pdf?.name} aria-disabled={!pdf}>
-              <Download className="h-4 w-4" /> <span className="hidden sm:inline">Download</span>
+            <a className={cx("btn btn-ghost tap", !pdf && "pointer-events-none opacity-60")} href={pdf?.url} download={pdf?.name} aria-disabled={!pdf}>
+              <Download className="h-5 w-5" /> <Bi ar="تنزيل" en="Download" />
             </a>
-            <label className="btn btn-ghost relative h-[52px] cursor-pointer" title="Change month">
-              <CalendarDays className="h-4 w-4" />
-              <span className="num">{ym}</span>
+            <label className="btn btn-ghost tap relative cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-blue">
+              <CalendarDays className="h-5 w-5" />
+              شهر <span className="num">{ym}</span>
               <input
                 type="month"
-                className="absolute inset-0 opacity-0"
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                 value={ym}
                 max={currentMonth()}
                 onChange={(e) => e.target.value && router.replace(`/r/${encodeURIComponent(id)}?${new URLSearchParams({ t: token, month: e.target.value })}`)}
-                aria-label="Month"
+                aria-label="الشهر"
               />
             </label>
-            <button className="btn btn-ghost h-[52px]" onClick={() => setNonce((n) => n + 1)} aria-label="Refresh" title="Refresh">
-              <RefreshCw className="h-4 w-4" />
+            <button className="btn btn-ghost tap" onClick={refresh}>
+              <RefreshCw className="h-5 w-5" /> <span className="sm:sr-only">تحديث</span>
             </button>
           </div>
 
           {/* Preview: the exact PDF pages */}
-          <div className="mt-4 flex flex-col gap-3">
-            {pngs.length
-              ? pngs.map((src, i) => <img key={i} src={src} alt={`Page ${i + 1}`} className="w-full rounded-md bg-white shadow-[0_20px_50px_-24px_rgba(0,0,0,.7)]" />)
-              : data && (
-                  <div className="glass grid place-items-center p-12 text-ink-3">
-                    <LoaderCircle className="h-7 w-7 animate-spin" />
-                  </div>
-                )}
+          <div className="mt-4 grid gap-4">
+            {pngs.length > 0
+              ? pngs.map((src, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser just now
+                  <img key={i} src={src} alt={`صفحة ${i + 1}`} className="w-full rounded-lg bg-white shadow-[0_24px_50px_-28px_rgba(15,76,124,.8)]" />
+                ))
+              : data && <div className="skeleton aspect-[1.41]" role="status" aria-label="جارٍ تجهيز الصفحات" />}
           </div>
-        </>
+        </main>
       )}
 
       {/* Full-size paper pages, off screen, used to make the PDF */}
       {data && (
-        <div ref={holder} aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
+        <div ref={holder} dir="ltr" aria-hidden style={{ position: "fixed", left: -20000, top: 0, pointerEvents: "none" }}>
           {pages.map((page, i) => (
             <ReportPage key={i} {...data} page={page} index={i} total={pages.length} />
           ))}
         </div>
       )}
-    </main>
+    </div>
   );
 }

@@ -1,24 +1,45 @@
-import { connection } from "next/server";
+import { connection, type NextRequest } from "next/server";
+import { serverNow } from "@/lib/auth";
+import { hospitalClock } from "@/lib/shifts";
 import { store } from "@/lib/store";
-import { zoned } from "@/lib/utils";
+import { standing } from "@/lib/today";
+import type { Checklist } from "@/lib/types";
 
-export async function GET() {
+/** Minutes from now until a hospital time of day. Checklists without a shift come last. */
+function minutesLeft(until: string | undefined, minute: number) {
+  if (!until) return Infinity;
+  const [h, m] = until.split(":").map(Number);
+  return (h * 60 + m - minute + 1440) % 1440;
+}
+
+export async function GET(req: NextRequest) {
   await connection();
   const s = store();
+  const now = serverNow(req);
   const [deps, checklists, recent] = await Promise.all([
     s.list("departments"),
     s.list("checklists"),
-    s.submissions({ from: new Date(Date.now() - 36 * 3600e3).toISOString() }),
+    s.submissions({ from: new Date(now.getTime() - 36 * 3600e3).toISOString() }),
   ]);
-  const today = zoned(new Date()).dayKey;
-  const doneIds = new Set(recent.filter((r) => zoned(r.submitted_at).dayKey === today).map((r) => r.checklist_id));
-  const visible = deps.filter((d) => d.active);
-  const activeLists = checklists.filter((c) => c.active && visible.some((d) => d.id === c.department_id));
+  const { minute } = hospitalClock(now);
+  const card = (c: Checklist, until?: string) => ({ id: c.id, title_en: c.title_en, title_ar: c.title_ar, icon: c.icon, until });
+
   return Response.json({
-    departments: visible.map((d) => {
-      const mine = activeLists.filter((c) => c.department_id === d.id);
-      return { ...d, count: mine.length, done: mine.filter((c) => doneIds.has(c.id)).length };
-    }),
-    today: { done: activeLists.filter((c) => doneIds.has(c.id)).length, total: activeLists.length },
+    departments: deps
+      .filter((d) => d.active)
+      .map((d) => {
+        const mine = checklists
+          .filter((c) => c.active && c.department_id === d.id)
+          .map((c) => ({ c, ...standing(c, recent.filter((r) => r.checklist_id === c.id), now) }));
+        const pending = mine.filter((x) => x.pending).sort((a, b) => minutesLeft(a.until, minute) - minutesLeft(b.until, minute));
+        const next = pending[0];
+        return {
+          ...d,
+          count: mine.length,
+          done: mine.filter((x) => x.done).length,
+          pending: pending.length,
+          next: next ? { ...card(next.c, next.until), left: next.until ? minutesLeft(next.until, minute) : null } : null,
+        };
+      }),
   });
 }

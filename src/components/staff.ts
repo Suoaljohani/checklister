@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
+import { errorText } from "@/lib/messages";
+import { TZ } from "@/lib/utils";
 
 export type Staff = { name: string; no: string; allowed_shifts?: ("M" | "A" | "N")[] | null };
 export type StaffMode = "open" | "accounts";
@@ -53,8 +55,9 @@ export function useStaff() {
       .finally(() => setReady(true));
   }, []);
   const setStaff = (s: Staff | null) => {
-    setStaffState(s);
     persist(s);
+    // A transition, so signing in and out can animate the page (see ViewTransition in department-view).
+    startTransition(() => setStaffState(s));
   };
   async function signIn(employee_no: string, password: string) {
     const r = await fetch("/api/staff/login", {
@@ -63,7 +66,7 @@ export function useStaff() {
       body: JSON.stringify({ employee_no, password }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || "Could not sign in");
+    if (!r.ok) throw new Error(errorText(j.error, "تعذّر الدخول، حاول مرة أخرى"));
     setStaff({ name: j.name, no: j.no, allowed_shifts: j.allowed_shifts ?? null });
   }
   async function signOut() {
@@ -74,8 +77,25 @@ export function useStaff() {
 }
 
 export function greeting(d: Date) {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "numeric", hour12: false }).format(d));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(d));
+  return h >= 4 && h < 12 ? { ar: "صباح الخير", en: "Good morning" } : { ar: "مساء الخير", en: h >= 12 && h < 17 ? "Good afternoon" : "Good evening" };
+}
+
+/* The department this phone was last used in. */
+const DEPT_KEY = "chk_last_dept";
+
+export function getLastDept() {
+  try {
+    return localStorage.getItem(DEPT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setLastDept(slug: string) {
+  try {
+    localStorage.setItem(DEPT_KEY, slug);
+  } catch {}
 }
 
 /* Saved signature: kept only on this phone, tied to the staff name it was drawn for. */

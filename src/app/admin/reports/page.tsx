@@ -1,170 +1,162 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "motion/react";
-import { FileSpreadsheet, FileText, FileType2, LoaderCircle } from "lucide-react";
-import { PAGE, recordCount, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
-import { EASE } from "@/components/motion";
-import type { Checklist, Department, Settings, Submission } from "@/lib/types";
+import { FileSpreadsheet, FileText, FileType2, LoaderCircle, type LucideIcon } from "lucide-react";
+import { noun, records } from "@/lib/arabic";
+import { Bi } from "@/components/bi";
+import { PAGE, ReportPage, reportPages, type ReportInput } from "@/components/paper-form";
+import type { Checklist, Department, Settings } from "@/lib/types";
 import { currentMonth } from "@/lib/utils";
-import { addPhotos, adminPhotos, loadMonth, needsPhotos } from "@/lib/load-records";
-import { useToast } from "../admin-shell";
-import { PageTitle, useData } from "../use-data";
+import { useFeedback } from "../feedback";
+import { Field, Group, LoadError, MonthStep, Page } from "../ui";
+import { useData } from "../use-data";
+import { useReport } from "./use-report";
+
+const FORMATS = [
+  { kind: "pdf", name: "PDF", ar: "النموذج الورقي", icon: FileText },
+  { kind: "xlsx", name: "Excel", ar: "جدول", icon: FileSpreadsheet },
+  { kind: "docx", name: "Word", ar: "مستند", icon: FileType2 },
+] as const;
+type Format = (typeof FORMATS)[number]["kind"];
 
 export default function ReportsPage() {
-  const toast = useToast();
+  const { ok, fail } = useFeedback();
   const { data: checklists } = useData<Checklist[]>("/api/admin/checklists");
-  const { data: deps } = useData<Department[]>("/api/admin/departments");
+  const { data: departments } = useData<Department[]>("/api/admin/departments");
   const { data: settings } = useData<Settings>("/api/admin/settings");
-  const [picked, setChkId] = useState("");
+  const [picked, setPicked] = useState("");
   const [month, setMonth] = useState(currentMonth());
-  const [busy, setBusy] = useState<"" | "pdf" | "xlsx" | "docx">("");
+  const [busy, setBusy] = useState<Format | null>(null);
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
 
-
-  const chkId = picked || checklists?.[0]?.id || "";
-  const checklist = checklists?.find((c) => c.id === chkId);
-  const [subs, setSubs] = useState<Submission[] | null>(null);
-  const [loadErr, setLoadErr] = useState("");
-  const [photoProgress, setPhotoProgress] = useState("");
-
-  // Records in slices, then photos one record at a time (a month of DLC photos is far too big for one request).
-  useEffect(() => {
-    if (!chkId || !checklist) return;
-    let live = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when the checklist or month changes
-    setSubs(null);
-    setLoadErr("");
-    setPhotoProgress("");
-    (async () => {
-      const rows = await loadMonth(checklist, month || currentMonth());
-      if (!live) return;
-      setSubs(rows);
-      const targets = needsPhotos(checklist, rows);
-      if (!targets.length) return;
-      // Block the PDF button from the start, not only once the first photo has arrived.
-      setPhotoProgress(`Loading photos 0/${targets.length}…`);
-      const full = await addPhotos(rows, targets, adminPhotos, (d, t) => live && setPhotoProgress(d < t ? `Loading photos ${d}/${t}…` : ""));
-      if (live) setSubs(full);
-    })().catch((e) => live && setLoadErr((e as Error).message));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the checklist or month changes
-  }, [chkId, month, checklist?.id]);
-  const input: ReportInput | null = useMemo(
-    () =>
-      checklist && settings && subs
-        ? {
-            checklist,
-            department: deps?.find((d) => d.id === checklist.department_id),
-            settings,
-            month,
-            rows: subs,
-          }
-        : null,
-    [checklist, settings, subs, deps, month],
+  const checklist = checklists?.find((c) => c.id === picked) ?? checklists?.[0];
+  const { rows, photos, error } = useReport(checklist, month);
+  const input = useMemo<ReportInput | null>(
+    () => (checklist && settings && rows ? { checklist, department: departments?.find((d) => d.id === checklist.department_id), settings, month, rows } : null),
+    [checklist, settings, rows, departments, month],
   );
-  const P = checklist ? PAGE[checklist.orientation] : PAGE.portrait;
   const pages = useMemo(() => (input ? reportPages(input) : []), [input]);
 
-  useEffect(() => {
-    const el = wrapRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / P.w)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [P.w]);
-
-  async function run(kind: "pdf" | "xlsx" | "docx") {
+  async function download(kind: Format, name: string) {
     if (!input) return;
     setBusy(kind);
     try {
-      const ex = await import("@/lib/exporters");
-      if (kind === "pdf") await ex.exportPdf(input, pageRefs.current.slice(0, pages.length).filter(Boolean) as HTMLElement[]);
-      if (kind === "xlsx") await ex.exportExcel(input);
-      if (kind === "docx") await ex.exportWord(input);
-      toast(`${kind === "pdf" ? "PDF" : kind === "xlsx" ? "Excel" : "Word"} file downloaded`);
+      const files = await import("@/lib/exporters");
+      if (kind === "pdf") await files.exportPdf(input, pageRefs.current.slice(0, pages.length).filter((el) => el !== null));
+      if (kind === "xlsx") await files.exportExcel(input);
+      if (kind === "docx") await files.exportWord(input);
+      ok(`تم تنزيل ملف ${name}`, `${name} file downloaded`);
     } catch (e) {
       console.error(e);
-      toast("Export failed. Please try again.", "error");
+      fail("تعذّر التصدير، حاول مرة أخرى");
     } finally {
-      setBusy("");
+      setBusy(null);
     }
   }
 
   return (
-    <div>
-      <PageTitle title="Export" sub="Download a month of records as PDF (paper form), Excel or Word" />
-
-      <div className="glass mb-4 grid gap-3 p-4 lg:grid-cols-[1fr_200px_auto] lg:items-end">
-        <div>
-          <label className="label">Checklist</label>
-          <select className="field sm" value={chkId} onChange={(e) => setChkId(e.target.value)}>
-            {checklists?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title_en}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label">Month</label>
-          <input type="month" className="field sm" value={month} onChange={(e) => setMonth(e.target.value)} />
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <ExportBtn onClick={() => run("pdf")} busy={busy === "pdf"} disabled={!input || !!busy || !!photoProgress} icon={<FileText className="h-4 w-4" />} label="PDF" tint="#E0475B" />
-          <ExportBtn onClick={() => run("xlsx")} busy={busy === "xlsx"} disabled={!input || !!busy} icon={<FileSpreadsheet className="h-4 w-4" />} label="Excel" tint="#04A67A" />
-          <ExportBtn onClick={() => run("docx")} busy={busy === "docx"} disabled={!input || !!busy} icon={<FileType2 className="h-4 w-4" />} label="Word" tint="#1691D0" />
-        </div>
-      </div>
-
-      <p className="mb-3 px-1 text-[13px] text-ink-3">
-        {loadErr ? (
-          <span className="text-danger">Could not load this month: {loadErr}</span>
-        ) : input ? (
-          `${recordCount(input.rows)} · ${pages.length} page${pages.length === 1 ? "" : "s"} · preview of the PDF${photoProgress ? ` · ${photoProgress}` : ""}`
-        ) : (
-          "Loading…"
-        )}
-      </p>
-
-      <div ref={wrapRef} className="flex flex-col items-center gap-5">
-        {input &&
-          pages.map((page, i) => (
-            <motion.div
-              key={`${chkId}-${month}-${i}`}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: EASE, delay: i * 0.08 }}
-              className="overflow-hidden rounded-md shadow-[0_30px_70px_-24px_rgba(0,0,0,.7)]"
-              style={{ width: P.w * scale, height: P.h * scale }}
-            >
-              <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: P.w, height: P.h }}>
-                <ReportPage
-                  ref={(el) => {
-                    pageRefs.current[i] = el;
-                  }}
-                  {...input}
-                  page={page}
-                  index={i}
-                  total={pages.length}
+    <Page ar="التصدير" en="Export a month of records">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-7">
+        <div className="glass grid gap-4 self-start p-5 lg:sticky lg:top-24">
+          <Field ar="القائمة" en="Checklist">
+            <select className="field sm" value={checklist?.id ?? ""} onChange={(e) => setPicked(e.target.value)}>
+              {checklists?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title_en}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Group ar="الشهر" en="Month">
+            <MonthStep value={month} onChange={setMonth} />
+          </Group>
+          <Group ar="تنزيل الملف" en="Download">
+            <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+              {FORMATS.map((f) => (
+                <FormatButton
+                  key={f.kind}
+                  {...f}
+                  busy={busy === f.kind}
+                  // The PDF prints the photos, so it waits until all of them have arrived.
+                  disabled={!input || !!busy || (f.kind === "pdf" && !!photos)}
+                  onClick={() => download(f.kind, f.name)}
                 />
-              </div>
-            </motion.div>
-          ))}
+              ))}
+            </div>
+          </Group>
+          <p className="text-[14.5px] text-ink-2" role="status">
+            {photos ? (
+              <>
+                تحميل الصور{" "}
+                <span className="num font-bold" dir="ltr">
+                  {photos.done}/{photos.of}
+                </span>
+              </>
+            ) : input ? (
+              <>
+                <span className="num font-bold text-ink">{input.rows.length}</span> {records(input.rows.length)} في <span className="num font-bold text-ink">{pages.length}</span> {noun(pages.length, "صفحة", "صفحات", "صفحة")}
+              </>
+            ) : error ? null : (
+              "جارٍ التحميل"
+            )}
+          </p>
+        </div>
+
+        <section aria-label="معاينة ملف PDF">
+          {error && <LoadError>تعذّر تحميل هذا الشهر</LoadError>}
+          {!input && !error && <div className="skeleton h-[70dvh]" />}
+          {input && <Preview key={`${checklist?.id}-${month}`} input={input} pages={pages} pageRefs={pageRefs} />}
+        </section>
       </div>
-    </div>
+    </Page>
   );
 }
 
-function ExportBtn({ onClick, busy, disabled, icon, label, tint }: { onClick: () => void; busy: boolean; disabled: boolean; icon: React.ReactNode; label: string; tint: string }) {
+function FormatButton({ name, ar, icon: Icon, busy, disabled, onClick }: { name: string; ar: string; icon: LucideIcon; busy: boolean; disabled: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} disabled={disabled} className="btn btn-ghost h-[42px] px-3" style={{ color: tint }}>
-      {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : icon}
-      <span className="text-ink">{label}</span>
+    <button onClick={onClick} disabled={disabled} className="btn btn-ghost tap px-3 max-lg:min-h-[74px] max-lg:flex-col max-lg:gap-1 lg:justify-start lg:px-4">
+      {busy ? <LoaderCircle className="h-5 w-5 animate-spin text-blue" /> : <Icon className="h-5 w-5 text-blue" strokeWidth={1.9} />}
+      <Bi ar={<span lang="en">{name}</span>} en="" />
+      <span className="text-[13px] font-medium text-ink-2">{ar}</span>
     </button>
+  );
+}
+
+/** The pages exactly as they will be printed, scaled to the space there is. Paper reads left to right. */
+function Preview({ input, pages, pageRefs }: { input: ReportInput; pages: ReturnType<typeof reportPages>; pageRefs: React.RefObject<(HTMLDivElement | null)[]> }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  const paper = PAGE[input.checklist.orientation];
+
+  useEffect(() => {
+    const el = holder.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / paper.w)));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [paper.w]);
+
+  return (
+    <div ref={holder} dir="ltr" className="flex flex-col items-center gap-6">
+      {pages.map((page, i) => (
+        <div
+          key={i}
+          className="scroll-in overflow-hidden rounded-[6px] bg-white shadow-[0_34px_60px_-30px_rgba(8,41,74,.55),0_2px_8px_-2px_rgba(8,41,74,.2)]"
+          style={{ width: paper.w * scale, height: paper.h * scale }}
+        >
+          <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: paper.w, height: paper.h }}>
+            <ReportPage
+              ref={(el) => {
+                pageRefs.current[i] = el;
+              }}
+              {...input}
+              page={page}
+              index={i}
+              total={pages.length}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

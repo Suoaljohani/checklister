@@ -1,9 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-import { useEffect, useState } from "react";
-import { Check, Copy, Download, LoaderCircle, Printer } from "lucide-react";
-import { Modal } from "@/components/modal";
 import type { Checklist, Department } from "@/lib/types";
 
 /** Permanent link printed in the QR code. /c/<id> finds the department at scan time. */
@@ -23,7 +19,7 @@ export async function reportLink(c: Pick<Checklist, "id">) {
   return `${location.origin}/r/${encodeURIComponent(c.id)}?t=${token}`;
 }
 
-function fileName(c: Checklist, kind: QrKind) {
+export function fileName(c: Checklist, kind: QrKind) {
   return `QR${kind === "report" ? "-Report" : ""}_${c.title_en.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 50)}.png`;
 }
 
@@ -173,7 +169,7 @@ export async function drawQrCard(c: Checklist, department: Department | undefine
 
 /* ---------------- Printing ---------------- */
 
-function printImage(png: string, title: string) {
+export function printImage(png: string, title: string) {
   const f = document.createElement("iframe");
   Object.assign(f.style, { position: "fixed", right: "0", bottom: "0", width: "0", height: "0", border: "0" });
   document.body.appendChild(f);
@@ -193,109 +189,4 @@ img{max-width:100%;max-height:100vh;display:block}</style></head>
   };
   if (img.complete) go();
   else img.onload = go;
-}
-
-/* ---------------- Dialog ---------------- */
-
-export function QrDialog({
-  checklist,
-  department,
-  kind,
-  onClose,
-}: {
-  checklist: Checklist | null;
-  department?: Department;
-  kind: QrKind;
-  onClose: () => void;
-}) {
-  const [png, setPng] = useState("");
-  const [link, setLink] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [err, setErr] = useState("");
-
-  useEffect(() => {
-    if (!checklist) return;
-    let live = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset when a different checklist opens
-    setPng("");
-    setLink("");
-    setErr("");
-    (async () => {
-      const url = kind === "report" ? await reportLink(checklist) : checklistLink(checklist);
-      const p = await drawQrCard(checklist, department, kind, url);
-      if (live) {
-        setLink(url);
-        setPng(p);
-      }
-    })().catch(() => live && setErr("Could not make the QR code"));
-    return () => {
-      live = false;
-    };
-  }, [checklist, department, kind]);
-
-  function download() {
-    if (!checklist || !png) return;
-    const a = document.createElement("a");
-    a.href = png;
-    a.download = fileName(checklist, kind);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-
-  async function copy() {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {}
-  }
-
-  return (
-    <Modal
-      open={!!checklist}
-      onClose={onClose}
-      title={kind === "report" ? "Report QR code" : "QR code"}
-      footer={
-        <>
-          <button className="btn btn-ghost mr-auto" onClick={copy} disabled={!link}>
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy link"}
-          </button>
-          <button className="btn btn-ghost" onClick={() => checklist && png && printImage(png, checklist.title_en)} disabled={!png}>
-            <Printer className="h-4 w-4" /> Print
-          </button>
-          <button className="btn btn-primary" onClick={download} disabled={!png}>
-            <Download className="h-4 w-4" /> Download
-          </button>
-        </>
-      }
-    >
-      {kind === "report" ? (
-        <p className="mb-3 text-[13px] text-ink-3">
-          Scanning opens this checklist&apos;s report for the current month as a PDF, up to the moment of scanning. Anyone holding this code can view the
-          report, so give it only to supervisors.
-          <span className="mt-1 block" dir="rtl">
-            المسح يفتح تقرير هذا الشهر بصيغة PDF محدّثاً لحظة المسح. أي شخص معه هذا الرمز يقدر يشوف التقرير، فأعطه للمشرفين فقط.
-          </span>
-        </p>
-      ) : (
-        <p className="mb-3 text-[13px] text-ink-3">
-          Print it and put it where the check is done. Staff scan it with the phone camera and the checklist opens directly.
-          <span className="mt-1 block" dir="rtl">
-            اطبعه وضعه في مكان الفحص. يمسحه الموظف بكاميرا الجوال فتفتح القائمة مباشرة.
-          </span>
-        </p>
-      )}
-      <div className="grid place-items-center rounded-2xl bg-white/90 p-3">
-        {png ? (
-          <img src={png} alt={`QR code for ${checklist?.title_en}`} className="h-auto max-h-[56vh] w-auto rounded-lg shadow-lg" />
-        ) : err ? (
-          <p className="p-10 text-[14px] text-danger">{err}</p>
-        ) : (
-          <LoaderCircle className="m-16 h-8 w-8 animate-spin text-ink-3" />
-        )}
-      </div>
-    </Modal>
-  );
 }

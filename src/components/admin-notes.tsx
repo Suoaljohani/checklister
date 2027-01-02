@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCheck, MessageSquareWarning } from "lucide-react";
+import { Bi } from "./bi";
 import { Modal } from "./modal";
+import { BACK } from "./page-motion";
 import { zoned } from "@/lib/utils";
 
 type Note = { id: string; text: string; record_at: string };
@@ -40,24 +42,40 @@ export function AdminNotes({ checklistId, slug, refresh }: { checklistId: string
   const z = n ? zoned(n.record_at) : null;
 
   return (
-    <Modal open={!!n} onClose={stay} required title="ملاحظة من الإدارة · Note from the admin">
+    <Modal
+      open={!!n}
+      onClose={stay}
+      required
+      title={
+        <>
+          ملاحظة من الإدارة
+          <span lang="en" className="en block text-[14px] text-ink-2">
+            Note from the admin
+          </span>
+        </>
+      }
+    >
       {n && z && (
-        <div className="flex flex-col gap-4">
-          <p className="flex items-center gap-2 text-[14px] text-ink-2">
-            <MessageSquareWarning className="h-5 w-5 shrink-0 text-warn" />
+        <div className="grid gap-4">
+          <p className="flex items-center gap-2.5 text-[15px] text-ink-2">
+            <MessageSquareWarning className="h-6 w-6 shrink-0 text-warn" />
             <span>
-              على تشييكك بتاريخ · About your check on <span className="num text-ink">{z.date} · {z.time}</span>
+              عن تشييكك يوم {z.dayAr} <span className="num text-ink">{z.date}</span> الساعة <span className="num text-ink">{z.clock}</span>
             </span>
           </p>
-          <p dir="auto" className="whitespace-pre-wrap break-words rounded-2xl bg-white/[0.08] p-4 text-[17px] font-medium leading-relaxed">
+          <p dir="auto" className="cell whitespace-pre-wrap break-words bg-white/80 p-4 text-[18px] font-semibold leading-relaxed">
             {n.text}
           </p>
-          {err && <p className="text-[14px] text-danger">لم يتم الحفظ، حاول مرة أخرى · Not saved, try again</p>}
-          <button className="btn btn-primary h-[52px] w-full" onClick={confirm} disabled={busy} autoFocus>
-            <CheckCheck className="h-5 w-5" /> تم الاطلاع · I have read this
+          {err && (
+            <p role="alert" className="text-[14px] font-semibold text-danger">
+              لم يُحفظ، حاول مرة أخرى · Not saved, try again
+            </p>
+          )}
+          <button className="btn btn-primary tap min-h-[54px] w-full" onClick={confirm} disabled={busy} autoFocus>
+            <CheckCheck className="h-5 w-5" /> <Bi ar="اطّلعت عليها" en="I have read this" />
           </button>
-          <Link href={`/d/${slug}`} className="btn btn-ghost w-full">
-            رجوع · Back
+          <Link href={`/d/${slug}`} transitionTypes={BACK} className="btn btn-ghost tap w-full">
+            <Bi ar="رجوع" en="Back" />
           </Link>
         </div>
       )}

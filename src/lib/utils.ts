@@ -33,6 +33,8 @@ export function zoned(iso: string | Date, tz = TZ) {
     dayShort: get({ weekday: "short" }),
     dayAr: new Intl.DateTimeFormat("ar-SA", { timeZone: tz, weekday: "long" }).format(d),
     time: new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: true }).format(d),
+    /** 24-hour time, as shift windows are written. */
+    clock: get({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
     monthLabel: get({ month: "long", year: "numeric" }),
     monthShort: get({ month: "2-digit", year: "numeric" }),
   };
@@ -103,11 +105,14 @@ export function recordShift(r: { submitted_at: string; shift_code?: string | nul
   return r.shift_code ?? shiftOf(r.submitted_at);
 }
 
-/** "ديسمبر 2026 · December 2026" */
-export function monthNames(m: string) {
-  const name = (locale: string) => new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
-  return `${name("ar-u-ca-gregory-nu-latn")} · ${name("en-GB")}`;
+/** "ديسمبر 2026" or "December 2026" for a YYYY-MM month. */
+export function monthName(m: string, lang: "ar" | "en") {
+  const locale = lang === "ar" ? "ar-u-ca-gregory-nu-latn" : "en-GB";
+  return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
 }
+
+/** "ديسمبر 2026 · December 2026" */
+export const monthNames = (m: string) => `${monthName(m, "ar")} · ${monthName(m, "en")}`;
 
 /** Printed in reports where a required check was not made. */
 export const NC = "N/C";

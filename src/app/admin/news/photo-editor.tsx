@@ -1,34 +1,40 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Crop, FlipHorizontal2, LoaderCircle, Plus, RotateCcw, RotateCw, SunMedium, Trash2, Type } from "lucide-react";
+import { Check, FlipHorizontal2, LoaderCircle, Plus, RotateCcw, RotateCw, Trash2 } from "lucide-react";
+import { Bi } from "@/components/bi";
+import { Choice } from "@/components/choice";
 import { Modal } from "@/components/modal";
 import { exportPhoto, loadFont, loadPhoto, LOOKS, MAX_ZOOM, mirror, NO_EDITS, pan, render, turn, type Bounds, type Edits, type Look, type Photo, type Ratio, type TextItem } from "@/lib/photo-edit";
-import { cx } from "@/lib/utils";
+import { Swatches } from "../pickers";
+import { DialogActions, Toggle } from "../ui";
 
-const RATIOS: { id: Ratio; label: string }[] = [
-  { id: "original", label: "الأصلي" },
-  { id: "9:16", label: "كامل 9:16" },
-  { id: "4:5", label: "طولي 4:5" },
-  { id: "1:1", label: "مربع 1:1" },
+const RATIOS: { id: Ratio; ar: string; size?: string }[] = [
+  { id: "original", ar: "الأصلي" },
+  { id: "9:16", ar: "كامل", size: "9:16" },
+  { id: "4:5", ar: "طولي", size: "4:5" },
+  { id: "1:1", ar: "مربع", size: "1:1" },
 ];
-const SLIDERS: { key: keyof Look; label: string }[] = [
-  { key: "brightness", label: "الإضاءة · Brightness" },
-  { key: "contrast", label: "التباين · Contrast" },
-  { key: "saturation", label: "الألوان · Colour" },
-  { key: "warmth", label: "الدفء · Warmth" },
+const SLIDERS: { key: keyof Look; ar: string; en: string }[] = [
+  { key: "brightness", ar: "الإضاءة", en: "Brightness" },
+  { key: "contrast", ar: "التباين", en: "Contrast" },
+  { key: "saturation", ar: "الألوان", en: "Colour" },
+  { key: "warmth", ar: "الدفء", en: "Warmth" },
 ];
 const INKS = ["#ffffff", "#111827", "#FACC15", "#EF4444", "#2FD3E0", "#22C55E"];
-const TABS = [
-  { id: "crop", label: "قص", icon: Crop },
-  { id: "look", label: "إضاءة وفلتر", icon: SunMedium },
-  { id: "text", label: "نص", icon: Type },
-] as const;
+const MAX_TEXTS = 8;
+
+type Tab = "crop" | "look" | "text";
+const TABS: { value: Tab; ar: string; en: string }[] = [
+  { value: "crop", ar: "قص", en: "Crop" },
+  { value: "look", ar: "إضاءة", en: "Look" },
+  { value: "text", ar: "نص", en: "Text" },
+];
 
 export function PhotoEditor({ file, initial, onClose, onSave }: { file: Blob; initial: Edits; onClose: () => void; onSave: (photo: Photo, edits: Edits) => void }) {
   const [src, setSrc] = useState<HTMLCanvasElement | null>(null);
   const [e, setE] = useState(initial);
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("crop");
+  const [tab, setTab] = useState<Tab>("crop");
   const [picked, setPicked] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
@@ -129,24 +135,22 @@ export function PhotoEditor({ file, initial, onClose, onSave }: { file: Blob; in
       open
       wide
       onClose={onClose}
-      title="تعديل الصورة · Edit photo"
+      title={<Bi ar="تعديل الصورة" en="Edit photo" />}
       footer={
-        <>
-          <button className="btn btn-ghost mr-auto" onClick={() => (setE(NO_EDITS), setPicked(null))} disabled={saving}>
-            <RotateCcw className="h-4 w-4" /> إرجاع الأصل
+        <DialogActions error={err}>
+          <button className="btn btn-ghost tap me-auto" onClick={() => (setE(NO_EDITS), setPicked(null))} disabled={saving}>
+            <RotateCcw className="h-[18px] w-[18px]" /> إرجاع الأصل
           </button>
-          <button className="btn btn-primary" onClick={save} disabled={!src || saving}>
-            {saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} حفظ · Done
+          <button className="btn btn-primary tap" onClick={save} disabled={!src || saving}>
+            {saving ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} <Bi ar="حفظ" en="Done" />
           </button>
-        </>
+        </DialogActions>
       }
     >
-      <div className="grid gap-4 sm:grid-cols-[1fr_290px]" dir="rtl">
-        {/* Stays in view on phones while the controls below scroll */}
-        <div className="sticky -top-5 z-10 grid h-[38dvh] place-items-center self-start overflow-hidden rounded-2xl bg-[#071d24] sm:static sm:h-[58dvh]">
-          {err ? (
-            <p className="p-6 text-center text-[14px] text-danger">{err}</p>
-          ) : src ? (
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_300px]">
+        {/* Stays in view on phones while the controls below it scroll. */}
+        <div className="petal-shape sticky -top-2 z-10 grid h-[38dvh] place-items-center self-start overflow-hidden bg-[#0b3357] [--r:28px] [--tight:8px] sm:static sm:h-[58dvh]">
+          {src ? (
             <canvas
               ref={canvas}
               className="block max-h-[38dvh] max-w-full cursor-grab touch-none active:cursor-grabbing sm:max-h-[58dvh]"
@@ -154,41 +158,36 @@ export function PhotoEditor({ file, initial, onClose, onSave }: { file: Blob; in
               onPointerMove={move}
               onPointerUp={up}
               onPointerCancel={up}
-              aria-label="Photo preview"
+              role="img"
+              aria-label="معاينة الصورة"
             />
           ) : (
-            <LoaderCircle className="h-7 w-7 animate-spin text-ink-3" />
+            !err && <LoaderCircle className="h-8 w-8 animate-spin text-white" aria-label="جارٍ التحميل" />
           )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="grid grid-cols-3 gap-1.5" role="tablist">
-            {TABS.map((t) => (
-              <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cx("btn btn-sm border px-1", tab === t.id ? "border-sky/50 bg-sky/15 text-sky" : "border-ink/10 bg-white/[0.05] text-ink-2")}>
-                <t.icon className="h-4 w-4" /> {t.label}
-              </button>
-            ))}
-          </div>
+          <Choice label="أدوات التعديل" options={TABS} value={tab} onChange={setTab} />
 
           {tab === "crop" && (
             <>
               <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-2">
                 {RATIOS.map((r) => (
                   <Chip key={r.id} on={e.ratio === r.id} onClick={() => setE({ ...e, ratio: r.id })}>
-                    {r.label}
+                    {r.ar} {r.size && <span className="num">{r.size}</span>}
                   </Chip>
                 ))}
               </div>
-              <Slider label="تكبير · Zoom" min={1} max={MAX_ZOOM} step={0.01} value={e.zoom} show={`${e.zoom.toFixed(1)}×`} onChange={(zoom) => setE({ ...e, zoom })} />
+              <Slider ar="تكبير" en="Zoom" min={1} max={MAX_ZOOM} step={0.01} value={e.zoom} show={`${e.zoom.toFixed(1)}×`} onChange={(zoom) => setE({ ...e, zoom })} />
               <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setE(turn(e))}>
-                  <RotateCw className="h-4 w-4" /> تدوير
+                <button type="button" className="btn btn-ghost btn-sm tap" onClick={() => setE(turn(e))}>
+                  <RotateCw className="h-[18px] w-[18px]" /> تدوير
                 </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setE(mirror(e))}>
-                  <FlipHorizontal2 className="h-4 w-4" /> عكس
+                <button type="button" className="btn btn-ghost btn-sm tap" onClick={() => setE(mirror(e))}>
+                  <FlipHorizontal2 className="h-[18px] w-[18px]" /> عكس
                 </button>
               </div>
-              <p className="text-[12px] text-ink-3">اسحب الصورة لاختيار الجزء الظاهر، وكبّر بإصبعين.</p>
+              <p className="hint">اسحب الصورة لاختيار الجزء الظاهر، وكبّر بإصبعين.</p>
             </>
           )}
 
@@ -202,43 +201,37 @@ export function PhotoEditor({ file, initial, onClose, onSave }: { file: Blob; in
                 ))}
               </div>
               {SLIDERS.map((s) => (
-                <Slider key={s.key} label={s.label} min={-100} max={100} step={1} value={e.look[s.key]} show={String(e.look[s.key])} onChange={(v) => setE({ ...e, look: { ...e.look, [s.key]: v } })} />
+                <Slider key={s.key} ar={s.ar} en={s.en} min={-100} max={100} step={1} value={e.look[s.key]} show={String(e.look[s.key])} onChange={(v) => setE({ ...e, look: { ...e.look, [s.key]: v } })} />
               ))}
             </>
           )}
 
           {tab === "text" && (
             <>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={addText} disabled={e.texts.length >= 8}>
-                <Plus className="h-4 w-4" /> إضافة نص
+              <button type="button" className="btn btn-ghost btn-sm tap" onClick={addText} disabled={e.texts.length >= MAX_TEXTS}>
+                <Plus className="h-[18px] w-[18px]" /> إضافة نص
               </button>
-              {text ? (
+              {text && (
                 <>
-                  <textarea className="field" rows={2} dir="auto" maxLength={200} value={text.text} onChange={(x) => setText({ text: x.target.value })} aria-label="Text on photo" />
-                  <Slider label="الحجم · Size" min={0.03} max={0.2} step={0.005} value={text.size} show={String(Math.round(text.size * 500))} onChange={(size) => setText({ size })} />
-                  <div className="flex flex-wrap items-center gap-2">
-                    {INKS.map((c) => (
-                      <button key={c} type="button" onClick={() => setText({ color: c })} aria-label={c} aria-pressed={text.color === c} className={cx("h-8 w-8 rounded-full border border-white/30", text.color === c && "ring-2 ring-sky ring-offset-2 ring-offset-[#12424f]")} style={{ background: c }} />
-                    ))}
-                  </div>
+                  <textarea className="field" rows={2} dir="auto" maxLength={200} value={text.text} onChange={(x) => setText({ text: x.target.value })} aria-label="النص فوق الصورة" />
+                  <Slider ar="الحجم" en="Size" min={0.03} max={0.2} step={0.005} value={text.size} show={String(Math.round(text.size * 500))} onChange={(size) => setText({ size })} />
+                  <Swatches colors={INKS} value={text.color} onChange={(color) => setText({ color })} />
                   <div className="flex items-center justify-between gap-2">
-                    <label className="flex items-center gap-2 text-[14px] text-ink-2">
-                      <input type="checkbox" className="h-4 w-4 accent-[#2fd3e0]" checked={text.box} onChange={(x) => setText({ box: x.target.checked })} /> خلفية للنص
-                    </label>
+                    <Toggle ar="خلفية للنص" en="Box" checked={text.box} onChange={(box) => setText({ box })} />
                     <button
                       type="button"
-                      className="btn btn-danger btn-sm"
+                      className="btn btn-danger btn-sm tap"
                       onClick={() => {
                         setE({ ...e, texts: e.texts.filter((t) => t.id !== picked) });
                         setPicked(null);
                       }}
                     >
-                      <Trash2 className="h-4 w-4" /> حذف
+                      <Trash2 className="h-[18px] w-[18px]" /> حذف
                     </button>
                   </div>
                 </>
-              ) : null}
-              <p className="text-[12px] text-ink-3">{e.texts.length ? "اضغط على أي نص في الصورة لتعديله، واسحبه لتغيير مكانه." : "أضف عنواناً أو تنبيهاً فوق الصورة."}</p>
+              )}
+              <p className="hint">{e.texts.length ? "اضغط على أي نص في الصورة لتعديله، واسحبه لتغيير مكانه." : "أضف عنوانًا أو تنبيهًا فوق الصورة."}</p>
             </>
           )}
         </div>
@@ -249,22 +242,24 @@ export function PhotoEditor({ file, initial, onClose, onSave }: { file: Blob; in
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx("btn btn-sm border px-1 text-[12px]", on ? "border-sky/50 bg-sky/15 text-sky" : "border-ink/10 bg-white/[0.05] text-ink-2")}>
+    <button type="button" aria-pressed={on} onClick={onClick} className="chip tap flex-wrap gap-x-1! px-1! leading-tight">
       {children}
     </button>
   );
 }
 
-function Slider({ label, value, show, onChange, ...range }: { label: string; value: number; show: string; onChange: (v: number) => void; min: number; max: number; step: number }) {
+type SliderProps = { ar: string; en: string; value: number; show: string; onChange: (v: number) => void; min: number; max: number; step: number };
+
+function Slider({ ar, en, value, show, onChange, ...range }: SliderProps) {
   return (
-    <label className="block text-[13px] text-ink-2">
+    <label className="block text-[15px] font-semibold">
       <span className="flex justify-between">
-        {label}
-        <span className="num text-ink-3" dir="ltr">
+        <Bi ar={ar} en={en} />
+        <span className="num text-ink-2" dir="ltr">
           {show}
         </span>
       </span>
-      <input type="range" dir="ltr" className="mt-1.5 h-6 w-full accent-[#2fd3e0]" value={value} onChange={(e) => onChange(Number(e.target.value))} {...range} />
+      <input type="range" dir="ltr" value={value} onChange={(e) => onChange(Number(e.target.value))} {...range} />
     </label>
   );
 }

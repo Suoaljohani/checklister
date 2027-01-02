@@ -1,0 +1,249 @@
+/*
+ * The star is a real stack of sheets in one 3D scene:
+ * shadow, deep glass, light glass, hub, labels. Each sheet has its own depth,
+ * so tilting the scene slides them past each other like cut glass.
+ */
+.stage {
+  --eye: 1100;
+  position: relative;
+  aspect-ratio: 1;
+  perspective: calc(var(--eye) * 1px);
+  touch-action: manipulation;
+}
+.scene,
+.plane {
+  position: absolute;
+  inset: 0;
+}
+.scene {
+  transform-style: preserve-3d;
+}
+/* Moved towards the eye, then shrunk by the same factor: at rest the sheets line up with the logo exactly. */
+.plane {
+  transform: translateZ(calc(var(--z) * 1px)) scale(calc((var(--eye) - var(--z)) / var(--eye)));
+  pointer-events: none;
+}
+.shadow {
+  --z: -46;
+}
+.dark {
+  --z: 0;
+}
+.light {
+  --z: 34;
+}
+.hub {
+  --z: 58;
+}
+
+.piece {
+  position: absolute;
+  transition: transform 420ms var(--ease-out), opacity 300ms ease;
+}
+.piece img,
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.fill {
+  transition: clip-path 900ms var(--ease-in-out);
+}
+
+/* A touched petal slides out of the star; the light sheet travels further than the deep one. */
+.piece[data-hot="true"] {
+  transform: translate(calc(var(--dx) * 2.2cqw), calc(var(--dy) * 2.2cqw));
+  transition-duration: 200ms;
+}
+.light .piece[data-hot="true"] {
+  transform: translate(calc(var(--dx) * 3.6cqw), calc(var(--dy) * 3.6cqw)) scale(1.02);
+}
+.stage {
+  container-type: inline-size;
+}
+.piece[data-quiet="true"] {
+  opacity: 0.62;
+}
+
+/* Light running through the touched petal, cut to its exact outline. */
+.glint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
+  mask: var(--shape) center / 100% 100% no-repeat;
+}
+.glint::after {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background: linear-gradient(115deg, transparent 42%, rgba(255, 255, 255, 0.95) 50%, transparent 58%);
+  transform: translateX(-70%);
+}
+.piece[data-hot="true"] .glint::after {
+  transform: translateX(70%);
+  transition: transform 720ms var(--ease-out);
+}
+
+/* Opening: once per visit the petals unfold from the hub, one after another. */
+.bloom .piece {
+  animation: unfold 760ms var(--ease-out) both;
+  animation-delay: calc(var(--i) * 60ms + var(--lag));
+}
+.bloom .hub {
+  animation: arrive 620ms var(--ease-out) both;
+}
+.bloom .shadow {
+  animation: arrive 900ms ease 320ms both;
+}
+.dark {
+  --lag: 0ms;
+}
+.light {
+  --lag: 90ms;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * -15cqw), calc(var(--dy) * -15cqw)) rotate(-28deg) scale(0.72);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Navigation on top of the sculpture ---------- */
+.frame {
+  container-type: inline-size;
+}
+.nav {
+  padding-block: clamp(34px, 11cqw, 62px) clamp(46px, 13cqw, 66px);
+}
+.link {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  outline: none;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+}
+.target {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 34%;
+  padding: 4px 6px;
+  border-radius: 14px;
+  text-align: center;
+  line-height: 1.3;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 420ms var(--ease-out);
+}
+.link[data-hot="true"] .label {
+  transform: translate(calc(var(--dx) * 5px), calc(var(--dy) * 5px));
+  transition-duration: 200ms;
+}
+.link:focus-visible .label {
+  outline: 2.5px solid var(--blue);
+  outline-offset: 1px;
+  background: #fff;
+}
+/* Physical sides on purpose: the star itself never mirrors. */
+.label0 {
+  bottom: 92%;
+  left: 18%;
+  width: 64%;
+}
+.label1 {
+  bottom: 67%;
+  right: -2%;
+}
+.label2 {
+  top: 92%;
+  right: 2%;
+  width: 46%;
+}
+.label3 {
+  top: 92%;
+  left: 2%;
+  width: 46%;
+}
+.label4 {
+  bottom: 67%;
+  left: -2%;
+}
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(15px, 4.1cqw, 21px);
+  font-weight: 700;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-wrap: balance;
+}
+.link:is([aria-current="page"], [aria-pressed="true"]) .name {
+  color: var(--blue);
+}
+.meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: clamp(12.5px, 2.9cqw, 15px);
+  color: var(--ink-2);
+}
+.meta > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lean {
+  position: relative;
+}
+/* Scrolling leans the sculpture back, as if walking past it. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .lean {
+      animation: lean linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 420px;
+    }
+    @keyframes lean {
+      to {
+        transform: translateY(26px) rotateX(24deg) scale(0.95);
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bloom .piece,
+  .bloom .hub,
+  .bloom .shadow {
+    animation: none;
+  }
+  .piece,
+  .fill,
+  .label,
+  .glint::after {
+    transition: none;
+  }
+  .piece[data-hot="true"],
+  .light .piece[data-hot="true"] {
+    transform: none;
+  }
+}

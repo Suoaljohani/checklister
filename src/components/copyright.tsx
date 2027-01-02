@@ -15,22 +15,13 @@ export function Copyright() {
   }, []);
 
   return (
-    <footer className="px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-10 print:hidden">
-      <div className="mx-auto flex max-w-3xl flex-col items-center gap-3">
-        <div className="h-px w-40 bg-gradient-to-r from-transparent via-ink/15 to-transparent" />
-        <div className="glass flex items-center gap-3 rounded-full py-2 pl-2 pr-5 text-[13px] text-ink-2" style={{ borderRadius: 999 }}>
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-gradient-to-br from-sky to-navy text-[11px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.4)]">
-            M
-          </span>
-          <span>
-            © <span className="num">{year}</span> · Designed &amp; developed by{" "}
-            <span className="bg-gradient-to-r from-sky to-blue bg-clip-text font-semibold text-transparent">{owner}</span>
-          </span>
-        </div>
-        <p className="text-[11.5px] tracking-wide text-ink-3">
-          All rights reserved · Alhadithah General Hospital · جميع الحقوق محفوظة
-        </p>
-      </div>
+    <footer className="px-4 pb-(--safe-b) pt-12 text-center text-[13px] leading-7 text-ink-2 print:hidden">
+      <p>
+        جميع الحقوق محفوظة، مستشفى الحديثة العام <span className="num">{year}</span> ©
+      </p>
+      <p lang="en" dir="ltr">
+        Designed &amp; developed by <span className="font-semibold text-sky">{owner}</span>
+      </p>
     </footer>
   );
 }

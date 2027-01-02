@@ -1,135 +1,142 @@
 "use client";
 
-import { NewsButton } from "@/components/news-button";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ChevronLeft, ClipboardList, UserRound } from "lucide-react";
-import { HospitalBadge, Wordmark } from "@/components/brand";
-import { LiveClock } from "@/components/clock";
+import { ChevronLeft, UserRound, WifiOff } from "lucide-react";
+import { useNow } from "@/components/clock";
+import { Drop } from "@/components/drop";
 import { Icon } from "@/components/icon";
 import { Rise } from "@/components/motion";
-import { Ring } from "@/components/ring";
-import { StaffNav } from "@/components/staff-nav";
-import type { Department } from "@/lib/types";
-import { cx } from "@/lib/utils";
-
-type Dep = Department & { count: number; done: number };
-type Data = { departments: Dep[]; today: { done: number; total: number } };
+import { NewsButton } from "@/components/news-button";
+import { FORWARD, PageMotion } from "@/components/page-motion";
+import { getLastDept, greeting, useStaff } from "@/components/staff";
+import { StaffHeader } from "@/components/staff-header";
+import { StarNav } from "@/components/star/star-nav";
+import { lists } from "@/lib/arabic";
+import { DEPARTMENTS_URL, nextCheck, shortName, type Dep, type Departments } from "@/lib/departments";
+import { useLive } from "@/lib/use-live";
 
 export function HomeView() {
-  const [data, setData] = useState<Data | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/public/departments")
-      .then((r) => r.json())
-      .then(setData)
-      .catch(() => setError(true));
-  }, []);
-
-  const deps = data?.departments;
-  const pct = data && data.today.total ? data.today.done / data.today.total : 0;
-  const first = deps?.[0];
+  const { data, error, reload } = useLive<Departments>(DEPARTMENTS_URL, 60_000);
+  const { staff } = useStaff();
+  const now = useNow(60_000);
+  const deps = data?.departments ?? null;
+  const left = deps?.reduce((n, d) => n + d.pending, 0) ?? 0;
+  const hello = now && greeting(now);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-[max(14px,env(safe-area-inset-top))] sm:px-6 sm:pb-6">
-      <header className="flex items-center justify-between gap-3 py-3">
-        <Wordmark />
-        <div className="flex items-center gap-3">
-          <NewsButton />
-          <span className="hidden md:block">
-            <HospitalBadge size={30} />
-          </span>
-          <Link href="/admin" className="btn btn-ghost btn-sm btn-icon rounded-full" aria-label="Admin sign in">
-            <UserRound className="h-[18px] w-[18px]" />
-          </Link>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+      <StaffHeader>
+        <NewsButton />
+        <Link href="/admin" className="btn btn-ghost btn-sm btn-icon tap" aria-label="دخول الإدارة">
+          <UserRound className="h-5 w-5" strokeWidth={1.8} />
+        </Link>
+      </StaffHeader>
 
-      <div className="mt-4 grid gap-5 md:mt-10 md:grid-cols-[1.15fr_1fr] md:items-end">
-        <section>
-          <Rise>
-            <p className="flex items-center gap-2 text-[15px] font-medium text-ink-2" dir="rtl">
-              <ClipboardList className="h-4 w-4 text-sky" /> قسم الطوارئ
-            </p>
-          </Rise>
-          <Rise i={1}>
-            <h1 className="mt-2 text-[44px] font-bold leading-[1.02] tracking-[-0.035em] sm:text-[64px]">
-              <span className="text-er drop-shadow-[0_0_18px_rgba(255,90,106,.35)]">ER</span> Checklist
+      <PageMotion>
+        <main className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-180px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-x-10">
+          <section className="pt-1 lg:self-end lg:pb-7" style={{ visibility: hello ? "visible" : "hidden" }}>
+            <h1 className="text-[clamp(28px,7.6vw,52px)] font-bold leading-[1.3]">
+              {hello?.ar ?? "أهلاً"}
+              {staff && `، ${staff.name.split(" ")[0]}`}
             </h1>
-          </Rise>
-          <Rise i={2}>
-            <p className="mt-3 max-w-md text-[16px] leading-relaxed text-ink-2" dir="rtl">
-              إدارة القوائم التشغيلية لضمان جاهزية وسلامة قسم الطوارئ والرعاية
+            <p className="mt-1 flex min-h-[28px] flex-wrap items-baseline gap-x-2.5 text-[17px] text-ink-2 lg:text-[20px]">
+              {deps && (
+                <>
+                  <span>{left ? `${lists(left)} باقية الآن` : "كل قوائم هذا الوقت مكتملة"}</span>
+                  <span lang="en" className="en text-[14px] lg:text-[16px]">
+                    {left ? `${left} left now` : "All done for now"}
+                  </span>
+                </>
+              )}
             </p>
-            <p className="mt-1 text-[14px] text-ink-3">Daily operational checklists for a safe, ready Emergency Department.</p>
-          </Rise>
-          <Rise i={3}>
-            <LiveClock className="glass mt-5 inline-flex rounded-full px-4 py-2" />
-          </Rise>
-        </section>
+          </section>
 
-        <Rise i={4}>
-          <Link
-            href={first ? `/d/${first.slug}` : "/"}
-            className="glass glass-hover sheen focus-ring flex items-center gap-5 p-5"
-            aria-label="Today's checklist completion"
-          >
-            <Ring pct={pct} size={104} />
-            <div className="min-w-0 flex-1" dir="rtl">
-              <p className="text-[17px] font-semibold leading-snug">مستوى الالتزام بالقوائم التشغيلية اليوم</p>
-              <p className="mt-1 text-[13px] text-ink-3" dir="ltr">
-                Today’s completion ·{" "}
-                <span className="num text-ink-2">
-                  {data?.today.done ?? 0}/{data?.today.total ?? 0}
-                </span>{" "}
-                checklists
-              </p>
-            </div>
-            <ChevronLeft className="h-5 w-5 shrink-0 text-ink-3" />
-          </Link>
-        </Rise>
-      </div>
-
-      <section aria-labelledby="deps" className="mt-8">
-        <Rise i={5}>
-          <div className="mb-3 flex items-baseline justify-between px-1">
-            <h2 id="deps" className="eyebrow">
-              Departments
-            </h2>
-            <span className="text-[14px] font-medium text-ink-3" dir="rtl">
-              الأقسام
-            </span>
+          {/* Sits between greeting and next card on phones; takes the whole left half on large screens. */}
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            {deps?.length === 0 ? (
+              <p className="glass my-10 p-6 text-center text-ink-2">لا توجد أقسام بعد. تضيفها الإدارة من لوحة التحكم.</p>
+            ) : (
+              <StarNav departments={deps} width="min(92vw, 560px)" className="mx-auto w-full max-w-[460px] lg:max-w-[560px]" />
+            )}
           </div>
-        </Rise>
-        {error && <p className="glass p-6 text-center text-ink-2">Couldn’t load departments. Check your connection and refresh.</p>}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-          {!deps && !error
-            ? [0, 1].map((i) => <div key={i} className="glass h-[150px] animate-pulse opacity-60" />)
-            : deps?.map((d, i) => (
-                <Rise key={d.id} i={6 + i}>
-                  <Link
-                    href={`/d/${d.slug}`}
-                    className={cx("glass glass-hover sheen focus-ring flex h-full flex-col items-center gap-3 px-3 py-5 text-center", i === 0 && "glow")}
-                  >
-                    <Icon name={d.icon} className={cx("h-9 w-9", i === 0 ? "text-sky drop-shadow-[0_0_10px_rgba(47,211,224,.8)]" : "text-ink")} strokeWidth={1.5} />
-                    <span>
-                      <span className="block text-[17px] font-semibold" dir="rtl">
-                        {d.name_ar || d.name_en}
-                      </span>
-                      <span className="mt-0.5 block text-[13px] text-ink-3">{d.name_en}</span>
-                    </span>
-                    <span className="num rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[12px] text-ink-2">
-                      {d.done}/{d.count} today
-                    </span>
-                  </Link>
-                </Rise>
-              ))}
-        </div>
-        {deps?.length === 0 && <p className="glass p-6 text-ink-2">No departments yet. An admin can add them from the dashboard.</p>}
-      </section>
 
-      <StaffNav />
-    </main>
+          <div className="sticky bottom-(--safe-b) z-20 mt-4 lg:static lg:mt-0 lg:self-start">
+            {error && !deps ? <Offline retry={reload} /> : deps && deps.length > 0 && <NextCard dep={nextCheck(deps, getLastDept())} />}
+          </div>
+        </main>
+      </PageMotion>
+    </div>
+  );
+}
+
+/** The one check worth doing now, one tap away. Stays within reach of the thumb on phones. */
+function NextCard({ dep }: { dep: Dep | null }) {
+  const next = dep?.next;
+  if (!next)
+    return (
+      <Rise className="glass glass-live flex items-center gap-4 px-5 py-4">
+        <Drop value={1} size={34} />
+        <p className="text-[17px] font-bold leading-snug">
+          لا يوجد تشييك مطلوب الآن
+          <span lang="en" className="en block text-[13.5px]">
+            Nothing due right now
+          </span>
+        </p>
+      </Rise>
+    );
+  return (
+    <Rise i={2}>
+      <Link
+        href={`/d/${dep.slug}/${next.id}`}
+        transitionTypes={FORWARD}
+        className="glass glass-live tap flex items-center gap-3 p-3 [--r:32px] sm:p-4 lg:flex-wrap lg:gap-4 lg:p-6"
+      >
+        <span className="petal-shape grid h-12 w-12 shrink-0 place-items-center bg-white/80 text-blue [--r:19px] [--tight:6px] lg:h-16 lg:w-16 lg:[--r:24px]">
+          <Icon name={next.icon} className="h-6 w-6 lg:h-8 lg:w-8" />
+        </span>
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="block truncate text-[13.5px] text-ink-2 lg:text-[16px]">
+            التالي
+            {next.until && (
+              <>
+                {" "}
+                قبل <span className="num font-bold text-ink">{next.until}</span>
+              </>
+            )}
+            ، {shortName(dep)}
+          </span>
+          <span className="block truncate text-[16px] font-bold lg:whitespace-normal lg:text-[22px]">{next.title_ar || next.title_en}</span>
+          {next.title_ar && (
+            <span lang="en" className="en block truncate text-[13px] text-ink-2 lg:text-[15px]">
+              {next.title_en}
+            </span>
+          )}
+        </span>
+        <span className="btn btn-primary shrink-0 px-5 lg:w-full">
+          ابدأ
+          <span lang="en" className="en hidden text-[14px] lg:inline">
+            Start check
+          </span>
+          <ChevronLeft className="h-5 w-5" />
+        </span>
+      </Link>
+    </Rise>
+  );
+}
+
+function Offline({ retry }: { retry: () => void }) {
+  return (
+    <div className="glass flex items-center gap-4 p-5" role="alert">
+      <WifiOff className="h-7 w-7 shrink-0 text-danger" strokeWidth={1.8} />
+      <p className="flex-1 font-semibold leading-snug">
+        تعذّر تحميل الأقسام
+        <span lang="en" className="en block text-[13.5px]">
+          Check your connection
+        </span>
+      </p>
+      <button onClick={retry} className="btn btn-ghost btn-sm tap">
+        إعادة المحاولة
+      </button>
+    </div>
   );
 }

@@ -45,6 +45,7 @@ export async function GET() {
       icon: c.icon,
       color: c.color,
       department: depName.get(c.department_id) ?? "",
+      department_id: c.department_id,
       done_today: doneToday.has(c.id),
       month_count: mine.filter((x) => x.day.startsWith(monthKey)).length,
       last_at: mine[0]?.submitted_at ?? null,
