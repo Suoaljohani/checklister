@@ -141,7 +141,7 @@ function Preview({ input, pages, pageRefs }: { input: ReportInput; pages: Return
       {pages.map((page, i) => (
         <div
           key={i}
-          className="scroll-in overflow-hidden rounded-[6px] bg-white shadow-[0_34px_60px_-30px_rgba(8,41,74,.55),0_2px_8px_-2px_rgba(8,41,74,.2)]"
+          className="overflow-hidden rounded-[6px] bg-white shadow-[0_34px_60px_-30px_rgba(8,41,74,.55),0_2px_8px_-2px_rgba(8,41,74,.2)]"
           style={{ width: paper.w * scale, height: paper.h * scale }}
         >
           <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: paper.w, height: paper.h }}>
