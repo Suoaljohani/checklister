@@ -80,6 +80,8 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* A focused control stops clear of the bars at the top and the bottom. */
+  scroll-padding-block: 88px calc(104px + var(--safe-b));
 }
 
 body {
