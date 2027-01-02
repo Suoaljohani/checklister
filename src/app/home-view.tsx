@@ -91,7 +91,7 @@ function NextCard({ dep }: { dep: Dep | null }) {
         transitionTypes={FORWARD}
         className="glass glass-live tap flex items-center gap-3 p-3 [--r:32px] sm:p-4 lg:flex-wrap lg:gap-4 lg:p-6"
       >
-        <span className="petal-shape grid h-12 w-12 shrink-0 place-items-center bg-white/80 text-blue [--r:19px] [--tight:6px] lg:h-16 lg:w-16 lg:[--r:24px]">
+        <span className="petal-shape grid h-12 w-12 shrink-0 place-items-center lens text-blue [--r:19px] [--tight:6px] lg:h-16 lg:w-16 lg:[--r:24px]">
           <Icon name={next.icon} className="h-6 w-6 lg:h-8 lg:w-8" />
         </span>
         <span className="min-w-0 flex-1 leading-snug">

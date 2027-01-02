@@ -104,7 +104,7 @@ function FieldRow({ field: f, open, fixed, onToggle, onChange, onMove, onRemove 
       dragControls={drag}
       transition={{ duration: 0.26, ease: EASE }}
       whileDrag={{ scale: 1.015, boxShadow: "0 26px 40px -22px rgba(8,41,74,.6)" }}
-      className={cx("cell relative", f.type === "heading" ? "bg-sky/10" : "bg-white/80")}
+      className={cx("cell relative", f.type === "heading" && "bg-sky/10")}
     >
       <div className="flex items-center gap-1 p-1.5">
         {/* Only the handle drags, so the page still scrolls under a finger everywhere else. */}

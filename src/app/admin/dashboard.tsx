@@ -38,7 +38,7 @@ export function Dashboard() {
             width="min(86vw, 480px)"
             className="mx-auto w-full max-w-[400px] lg:max-w-[480px]"
           />
-          <p className="hint mt-4 text-center max-lg:hidden">
+          <p className="tag glass mx-auto mt-5 flex w-fit px-4 py-1.5 font-medium text-ink-2 [--r:20px] [--tight:6px] max-lg:hidden">
             <Bi ar="اضغط على قسم لعرض قوائمه" en="Pick a room to see its checklists" />
           </p>
         </section>
@@ -79,7 +79,7 @@ function Totals({ data }: { data: Stats | null }) {
       <Figure ar="اليوم" en="Today" value={t?.today} />
       <Figure ar="آخر 7 أيام" en="7 days" value={t?.week} />
       <Figure ar="هذا الشهر" en="Month" value={t?.month} />
-      <p className={cx("cell col-span-3 flex min-h-12 items-center gap-2.5 bg-white/70 px-4 py-2 text-[15px] font-semibold", t?.flagged_month ? "text-danger" : "text-green")}>
+      <p className={cx("cell col-span-3 flex min-h-12 items-center gap-2.5 px-4 py-2 text-[15px] font-semibold", t?.flagged_month ? "text-danger" : "text-green")}>
         {t?.flagged_month ? <X className="h-5 w-5 shrink-0" strokeWidth={2.4} /> : <Check className="h-5 w-5 shrink-0" strokeWidth={2.4} />}
         <Bi
           ar={t?.flagged_month ? `${counted(t.flagged_month, "تشييك واحد فيه ملاحظة", "تشييكان فيهما ملاحظة", "تشييكات فيها ملاحظة", "تشييكًا فيه ملاحظة")} هذا الشهر` : "لا ملاحظات هذا الشهر"}
@@ -200,7 +200,7 @@ function TopStaff({ rows }: { rows?: Stats["top_staff"] }) {
               <bdi className="min-w-0 truncate font-semibold">{s.name}</bdi>
               <span className="num font-bold">{s.count}</span>
             </p>
-            <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-blue/10">
+            <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-white/45">
               <motion.span
                 className="block h-full origin-right rounded-e-[4px] bg-teal"
                 initial={{ scaleX: 0 }}
@@ -246,7 +246,7 @@ function Recent({ rows }: { rows?: Stats["recent"] }) {
               transition={{ duration: 0.4, ease: EASE }}
               className="flex items-center gap-3.5 border-t border-line py-3 first:border-t-0"
             >
-              <span className={cx("petal-shape grid h-11 w-11 shrink-0 place-items-center bg-white/85 [--r:18px] [--tight:6px]", r.flagged ? "text-danger" : "text-blue")}>
+              <span className={cx("petal-shape grid h-11 w-11 shrink-0 place-items-center lens [--r:18px] [--tight:6px]", r.flagged ? "text-danger" : "text-blue")}>
                 <Icon name={r.icon} className="h-5 w-5" strokeWidth={1.8} />
               </span>
               <div className="min-w-0 flex-1 leading-snug">

@@ -127,7 +127,7 @@ export function MonthStep({ value, onChange, className }: { value: string; onCha
     onChange(new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 7));
   };
   return (
-    <div className={cx("flex h-[46px] items-center rounded-[21px] rounded-ss-[6px] border border-[rgba(11,74,124,.42)] bg-white/80", className)}>
+    <div className={cx("flex h-[46px] items-center rounded-[21px] rounded-ss-[6px] border border-[rgba(6,60,105,.55)] bg-white/40", className)}>
       <button type="button" className="tap focus-ring grid h-full w-11 shrink-0 place-items-center rounded-[20px]" onClick={() => step(-1)} aria-label="الشهر السابق">
         <ChevronRight className="h-5 w-5" />
       </button>

@@ -22,7 +22,7 @@ export function HandoverLink({ slug, compact, className }: { slug: string; compa
   const waiting = !!data.handover && !data.handover.completed_at;
   return (
     <Link href={href} transitionTypes={FORWARD} className={cx("glass tap focus-ring flex items-center gap-3.5 p-4 [--r:28px]", className)}>
-      <span className="petal-shape grid h-12 w-12 shrink-0 place-items-center bg-white/80 text-blue [--r:19px] [--tight:6px]">
+      <span className="petal-shape grid h-12 w-12 shrink-0 place-items-center lens text-blue [--r:19px] [--tight:6px]">
         <ArrowLeftRight className="h-6 w-6" strokeWidth={1.7} />
       </span>
       <span className="min-w-0 flex-1 leading-snug">

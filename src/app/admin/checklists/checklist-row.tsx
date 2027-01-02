@@ -43,15 +43,15 @@ export function ChecklistRow({ c, first, last, onMove, onQr, onEdit, onLock, onS
             </p>
           )}
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="tag bg-white/80 text-ink-2">{counted(items, "بند واحد", "بندان", "بنود", "بندًا")}</span>
-            {shifts && <span className="tag num bg-blue/10 text-sky">{shifts.map((w) => w.code).join(" ")}</span>}
+            <span className="tag lens text-ink-2">{counted(items, "بند واحد", "بندان", "بنود", "بندًا")}</span>
+            {shifts && <span className="tag num lens text-sky">{shifts.map((w) => w.code).join(" ")}</span>}
             {c.locked && (
-              <span className="tag bg-[#fff0cf] text-warn">
+              <span className="tag bg-warn-soft text-warn">
                 <Lock className="h-3.5 w-3.5" /> مقفلة
               </span>
             )}
             {!c.active && (
-              <span className="tag bg-ink/10 text-ink">
+              <span className="tag bg-ink text-white">
                 <EyeOff className="h-3.5 w-3.5" /> مخفية
               </span>
             )}

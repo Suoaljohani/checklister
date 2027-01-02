@@ -69,7 +69,7 @@ export function NoteDialog({ sub, title, notes, onClose, onChange }: { sub: Subm
 function NoteCard({ note, busy, onRemove }: { note: CheckNote; busy: boolean; onRemove: () => void }) {
   const read = note.read_at ? zoned(note.read_at) : null;
   return (
-    <div className="cell flex items-start gap-3 bg-white/80 p-4">
+    <div className="cell flex items-start gap-3 p-4">
       <div className="min-w-0 flex-1">
         <p dir="auto" className="whitespace-pre-wrap break-words text-[15.5px]">
           {note.text}

@@ -70,7 +70,7 @@ function Verdict({ f, value, onChange }: { f: Field; value: FieldValue | undefin
           onClick={() => onChange(v)}
           className={cx(
             "tap focus-ring grid h-[46px] w-[50px] place-items-center rounded-[20px] rounded-ss-[6px]",
-            value === v ? on : "bg-white/80 text-ink-3 shadow-[inset_0_0_0_1px_var(--line)]",
+            value === v ? on : "lens text-ink-3",
           )}
         >
           <motion.span animate={{ scale: value === v ? [0.7, 1] : 1 }} transition={{ duration: 0.24, ease: EASE }}>
@@ -124,13 +124,13 @@ export function CountCard({ f, value, error, onChange }: FieldProps) {
   const step = (by: number) => onChange(String(Math.max(0, n + by)));
   const button = cx(
     "tap focus-ring grid h-12 w-12 shrink-0 place-items-center rounded-[20px] rounded-ss-[6px]",
-    answered ? "bg-white/20 text-white" : "bg-white/85 text-blue shadow-[inset_0_0_0_1px_var(--line)]",
+    answered ? "bg-white/20 text-white" : "lens text-blue",
   );
   return (
     <div
       className={cx(
         "petal-shape scroll-in flex min-w-0 flex-col justify-between gap-3 p-3 transition-[background-color,color,box-shadow] duration-300 [--r:26px] [--tight:8px]",
-        answered ? "bg-blue text-white shadow-[0_16px_26px_-16px_rgba(11,95,158,.95)]" : "bg-white/60",
+        answered ? "bg-blue text-white shadow-[0_16px_26px_-16px_rgba(11,95,158,.95)]" : "cell",
         error && "ring-2 ring-danger",
       )}
     >

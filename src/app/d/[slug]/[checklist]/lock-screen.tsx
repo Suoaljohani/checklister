@@ -55,7 +55,7 @@ export function LockScreen({
 
   return (
     <main className="glass mx-auto mt-4 max-w-md p-6 [--r:38px] sm:mt-10 sm:p-8">
-      <span className="petal-shape relative grid h-20 w-20 place-items-center bg-white/80 text-blue [--r:30px] [--tight:9px]">
+      <span className="petal-shape relative grid h-20 w-20 place-items-center lens text-blue [--r:30px] [--tight:9px]">
         <Icon name={c.icon} className="h-9 w-9" />
         <span className="absolute -bottom-1.5 -end-1.5 grid h-8 w-8 place-items-center rounded-full bg-blue text-white ring-4 ring-white">
           <Lock className="h-4 w-4" strokeWidth={2.4} />

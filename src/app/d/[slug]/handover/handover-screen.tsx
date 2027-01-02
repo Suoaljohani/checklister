@@ -61,7 +61,7 @@ export function HandoverScreen() {
             Shift endorsement
           </p>
           {body}
-          <p dir="ltr" lang="en" className="mt-7 text-center text-[14px] text-ink-2">
+          <p dir="ltr" lang="en" className="tag glass mx-auto mt-7 flex w-fit px-4 py-1.5 text-[14px] font-medium text-ink-2 [--r:20px] [--tight:6px]">
             © <span className="num">2026</span> Shift endorsement by <span className="font-bold text-sky">Nalanazi125</span>
           </p>
         </main>
@@ -91,7 +91,7 @@ function ErrorText({ error }: { error: Message | null }) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, transition: { duration: 0.12 } }}
           transition={{ duration: 0.24, ease: EASE }}
-          className="cell bg-white/75 px-4 py-3 text-[15px] font-semibold leading-snug text-danger"
+          className="cell px-4 py-3 text-[15px] font-semibold leading-snug text-danger"
         >
           {error.ar}
           <span lang="en" className="en block text-[13.5px]">
@@ -139,7 +139,7 @@ function ChooseRole({ busy, error, onPick }: { busy: boolean; error: Message | n
           </button>
         ))}
       </div>
-      <p className="px-1 text-[15px] leading-relaxed text-ink-2">
+      <p className="glass px-5 py-4 text-[15px] leading-relaxed text-ink-2 [--r:26px]">
         يفتح كل واحد منكما هذه الصفحة من جواله. يظهر لكل واحد رمز، ثم يكتب كل واحد رمز الآخر.
         <span lang="en" className="en mt-1 block text-[13.5px] leading-snug">
           Each of you opens this page on your own phone, gets a code, and types the other&apos;s code.

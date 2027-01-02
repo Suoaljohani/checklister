@@ -40,7 +40,7 @@ export function SheetDialog({ checklists, departments, onClose }: { checklists: 
         {KINDS.map(({ kind, ar, en, about, icon: Icon }) => {
           const mine = making?.kind === kind;
           return (
-            <button key={kind} className="cell tap focus-ring flex min-h-[132px] flex-col items-start gap-1 bg-white/80 p-4 text-start disabled:opacity-60" onClick={() => make(kind)} disabled={!!making}>
+            <button key={kind} className="cell tap focus-ring flex min-h-[132px] flex-col items-start gap-1 p-4 text-start disabled:opacity-60" onClick={() => make(kind)} disabled={!!making}>
               {mine ? <LoaderCircle className="h-6 w-6 animate-spin text-blue" /> : <Icon className="h-6 w-6 text-blue" strokeWidth={1.8} />}
               <Bi ar={ar} en={en} className="mt-1 justify-start! text-[16px] font-bold" />
               <span className="text-[14px] text-ink-2" role={mine ? "status" : undefined}>

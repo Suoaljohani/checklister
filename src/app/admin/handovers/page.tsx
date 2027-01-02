@@ -66,7 +66,7 @@ function Handover({ r }: { r: HandoverRecord }) {
         <p className="min-w-0 truncate text-[15.5px] font-bold">
           <bdi>{r.department_name}</bdi>
         </p>
-        <span className={cx("tag shrink-0", ok ? "bg-green/10 text-green" : "bg-[#fff0cf] text-warn")}>
+        <span className={cx("tag shrink-0", ok ? "bg-green-soft text-green" : "bg-warn-soft text-warn")}>
           {ok ? <Check className="h-4 w-4" strokeWidth={2.6} /> : <TriangleAlert className="h-4 w-4" />}
           {ok ? "مكتمل" : "لم يكتمل"}
         </span>
@@ -89,7 +89,7 @@ function Handover({ r }: { r: HandoverRecord }) {
 
 function Person({ role, name, no, shift, className }: { role: string; name: string; no: string; shift: string; className: string }) {
   return (
-    <div className={cx("min-h-[92px] bg-white/75 px-4 py-3 leading-snug", className)}>
+    <div className={cx("min-h-[92px] bg-white/20 px-4 py-3 leading-snug", className)}>
       <p className="text-[13.5px] text-ink-2">
         {role} <span className="num font-bold text-sky">{shift}</span>
       </p>

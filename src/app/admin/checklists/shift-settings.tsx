@@ -24,7 +24,7 @@ export function ShiftSettings({ d, onChange }: { d: Draft; onChange: (patch: Par
   }
 
   return (
-    <div className="cell bg-white/70 px-4 py-3">
+    <div className="cell px-4 py-3">
       <Toggle
         ar="التشييك حسب الشفتات"
         en="Check by shifts"

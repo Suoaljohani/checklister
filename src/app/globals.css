@@ -7,27 +7,38 @@
  */
 :root {
   --ink: #08294a;
-  --ink-2: #214560;
-  --ink-3: #36566f;
+  --ink-2: #0d3250;
+  --ink-3: #133a58;
   --navy: #08294a;
-  --blue: #0b6fb8;
-  --sky: #0a5f9e;
-  --teal: #1a9adb;
-  --brand: #1691d0;
-  --green: #07674a;
-  --danger: #b81833;
-  --warn: #7a4a00;
+  --blue: #06528f;
+  --sky: #054377;
+  --teal: #0a72b4;
+  --brand: #0a72b4;
+  --green: #04523a;
+  --danger: #a10f29;
+  --warn: #5c3600;
   --er: #e0314b;
-  --base: #cfe6f8;
+  --danger-soft: #ffdfe5;
+  --warn-soft: #ffedc4;
+  --green-soft: #cdf3e2;
+  --base: #bcdcf5;
 
-  --surface: rgba(255, 255, 255, 0.5);
-  --surface-hover: rgba(255, 255, 255, 0.78);
-  --line: rgba(11, 74, 124, 0.13);
-  --glass: linear-gradient(150deg, rgba(255, 255, 255, 0.86), rgba(240, 248, 255, 0.52));
-  --glass-solid: linear-gradient(150deg, #fbfeff, #e6f2fc);
-  --glass-edge: linear-gradient(145deg, #fff, rgba(255, 255, 255, 0.32) 42%, rgba(140, 200, 236, 0.4) 76%, #fff);
-  --glass-shadow: 0 22px 44px -22px rgba(15, 76, 124, 0.34), 0 2px 6px -3px rgba(15, 76, 124, 0.12), inset 0 1px 0 #fff;
-  --fill: linear-gradient(180deg, #1c9ddd, #0b6fb8 62%, #0a65aa);
+  /* Clear glass: almost no colour of its own. What stands behind it gives it colour. */
+  --glass: linear-gradient(150deg, rgba(255, 255, 255, 0.44), rgba(214, 239, 255, 0.28) 50%, rgba(255, 255, 255, 0.38));
+  --glass-blur: blur(12px) saturate(1.5) brightness(1.08);
+  --glass-edge: linear-gradient(145deg, #fff, rgba(255, 255, 255, 0.3) 42%, rgba(120, 196, 240, 0.45) 76%, #fff);
+  --glass-shadow: 0 26px 40px -24px rgba(6, 50, 92, 0.5), 0 2px 6px -3px rgba(6, 50, 92, 0.16), inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -10px 22px -14px rgba(255, 255, 255, 0.85), inset 10px 0 20px -16px #fff, inset -10px 0 20px -16px #fff;
+  /* Sheets cover a whole page of text, so their glass is thicker. */
+  --glass-thick: linear-gradient(165deg, rgba(232, 248, 255, 0.86), rgba(196, 228, 250, 0.74) 55%, rgba(214, 238, 254, 0.84));
+  /* A small lens set into the glass: icons, buttons, tags. */
+  --lens: linear-gradient(150deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.24));
+  --lens-on: linear-gradient(150deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.6));
+  --lens-shadow: inset 0 1px 1px #fff, inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 8px 14px -10px rgba(6, 50, 92, 0.6);
+  --surface: rgba(255, 255, 255, 0.24);
+  --surface-hover: rgba(255, 255, 255, 0.46);
+  --line: rgba(6, 60, 105, 0.2);
+  --fill: linear-gradient(180deg, #0a74b5, #0865a6 62%, #075a96);
   --fill-shadow: 0 16px 28px -14px rgba(11, 95, 158, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(4, 50, 92, 0.3);
 
   /* One easing per job: arriving, moving across the screen, sheets. */
@@ -52,6 +63,9 @@
   --color-danger: var(--danger);
   --color-warn: var(--warn);
   --color-er: var(--er);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-green-soft: var(--green-soft);
   --color-surface: var(--surface);
   --color-surface-hover: var(--surface-hover);
   --color-line: var(--line);
@@ -79,16 +93,72 @@ body {
   background: rgba(22, 145, 208, 0.28);
 }
 
-/* The light the glass stands in. Plain gradients, painted once, never moving. */
+/* What the glass stands in front of: light, and the hospital star. Only the star moves, with the scroll. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   background:
-    radial-gradient(70vmax 52vmax at 14% 12%, #f4ffff 0%, rgba(224, 255, 255, 0.9) 34%, transparent 72%),
-    radial-gradient(64vmax 60vmax at 104% 4%, #a8cdf1 0%, transparent 66%),
-    radial-gradient(80vmax 50vmax at 84% 108%, #a3c3de 0%, transparent 70%),
-    linear-gradient(196deg, #d5ebfd 0%, #d3edfb 46%, #bcd9ef 100%);
+    radial-gradient(70vmax 52vmax at 14% 12%, #e4fbff, transparent 72%),
+    linear-gradient(196deg, #c6e4fa, #a8d3f3 46%, #8cc0e8);
+}
+.backdrop-star {
+  position: absolute;
+  left: -9%;
+  top: 60%;
+  width: 680px;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transition: opacity 600ms ease, scale 900ms var(--ease-out);
+}
+.backdrop-star::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/star/whole-1200.webp") center / contain no-repeat;
+}
+/* Pages that open with the large star do not need a second one. */
+.backdrop-star[data-star="away"],
+.backdrop-star[data-star="later"] {
+  opacity: 0;
+  scale: 0.8;
+}
+@media (width >= 64rem) {
+  .backdrop-star {
+    left: 7%;
+    top: 62%;
+    width: min(70vw, 1000px);
+  }
+  /* The department page keeps its own star on the left. */
+  .backdrop-star[data-star="aside"] {
+    left: 88%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .backdrop-star::before {
+      animation: star-drift linear both;
+      animation-timeline: scroll(root);
+    }
+    /* On the dashboard it arrives once the large star has scrolled away. */
+    .backdrop-star[data-star="later"] {
+      animation: star-arrive linear both;
+      animation-timeline: scroll(root);
+      animation-range: 320px 760px;
+    }
+    @keyframes star-arrive {
+      to {
+        opacity: 1;
+        scale: 1;
+      }
+    }
+    @keyframes star-drift {
+      to {
+        transform: translateY(-9%) rotate(14deg);
+      }
+    }
+  }
 }
 
 @layer components {
@@ -107,11 +177,15 @@ body {
     border-radius: var(--r);
     border-start-start-radius: var(--tight);
     background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-shadow);
   }
   .glass-strong {
-    background: var(--glass-solid);
-    box-shadow: 0 34px 70px -28px rgba(8, 41, 74, 0.5), inset 0 1px 0 #fff;
+    background: var(--glass-thick);
+    -webkit-backdrop-filter: blur(26px) saturate(1.6);
+    backdrop-filter: blur(26px) saturate(1.6);
+    box-shadow: 0 34px 70px -28px rgba(8, 41, 74, 0.55), inset 0 1.5px 1px #fff, inset 0 0 34px -10px rgba(255, 255, 255, 0.9);
   }
   /* A bevel that catches the light, like the edge of the sculpture. */
   .glass::before,
@@ -127,16 +201,30 @@ body {
     mask-composite: exclude;
     pointer-events: none;
   }
-  /* Real blur is kept for the few panels that have the star or moving content behind them. */
+  /* Bars that page content slides under: a little thicker, so labels stay clear. */
   .glass-live {
-    background: linear-gradient(150deg, rgba(255, 255, 255, 0.76), rgba(238, 247, 255, 0.58));
-    -webkit-backdrop-filter: blur(20px) saturate(1.5);
-    backdrop-filter: blur(20px) saturate(1.5);
+    background: linear-gradient(150deg, rgba(240, 251, 255, 0.72), rgba(198, 230, 252, 0.56));
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+  }
+  /* Glass inside glass has nothing new to blur. */
+  :is(.glass, .glass-strong) :is(.glass, .glass-live) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lens {
+    background: var(--lens);
+    box-shadow: var(--lens-shadow);
+  }
+  .lens-on {
+    background: var(--lens-on);
+    box-shadow: var(--lens-shadow);
   }
   .cell {
     border-radius: 18px;
     border-start-start-radius: 6px;
     background: var(--surface);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.9);
   }
 
   /* ---------- Press: light enters the glass where the finger lands ---------- */
@@ -208,13 +296,13 @@ body {
   }
   .btn-ghost {
     color: var(--ink);
-    background: rgba(255, 255, 255, 0.66);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 6px 14px -9px rgba(15, 76, 124, 0.45);
+    background: var(--lens);
+    box-shadow: var(--lens-shadow);
   }
   .btn-danger {
     color: var(--danger);
-    background: rgba(255, 240, 243, 0.8);
-    box-shadow: inset 0 0 0 1px rgba(184, 24, 51, 0.16);
+    background: var(--danger-soft);
+    box-shadow: inset 0 1px 1px #fff, inset 0 0 0 1px rgba(161, 15, 41, 0.18), 0 8px 14px -10px rgba(6, 50, 92, 0.5);
   }
   .btn-sm {
     min-height: 44px;
@@ -229,20 +317,20 @@ body {
   }
   @media (hover: hover) and (pointer: fine) {
     .btn-primary:hover:not(:disabled) {
-      background: linear-gradient(180deg, #2aa9e8, #0d78c6 62%, #0b6cb4);
+      background: linear-gradient(180deg, #0868a4, #06548d 62%, #05487b);
     }
     .btn-ghost:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.95);
+      background: var(--lens-on);
     }
     .btn-danger:hover:not(:disabled) {
-      background: #ffe3e8;
+      background: #ffcfd8;
     }
     .glass-hover {
       transition: transform 240ms var(--ease-out), box-shadow 240ms ease;
     }
     .glass-hover:hover {
       transform: translateY(-2px);
-      box-shadow: 0 30px 50px -24px rgba(15, 76, 124, 0.46), inset 0 1px 0 #fff;
+      box-shadow: 0 32px 50px -24px rgba(6, 50, 92, 0.62), inset 0 1.5px 1px #fff, inset 0 -10px 22px -14px #fff;
     }
     .glass-hover:active {
       transform: scale(0.985);
@@ -301,8 +389,8 @@ body {
     padding: 0 18px;
     border-radius: 25px;
     border-start-start-radius: 7px;
-    border: 1px solid rgba(11, 74, 124, 0.42);
-    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid rgba(6, 60, 105, 0.55);
+    background-color: rgba(255, 255, 255, 0.42);
     color: var(--ink);
     font-size: 17px;
     outline: none;
@@ -317,7 +405,7 @@ body {
   select.field {
     appearance: none;
     text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'><path d='M1 1.5 6 6.5l5-5' stroke='%230a5f9e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'><path d='M1 1.5 6 6.5l5-5' stroke='%23064d86' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
     background-repeat: no-repeat;
     background-position: right 17px center;
     padding-inline-end: 42px;
@@ -326,10 +414,10 @@ body {
     background-position: left 17px center;
   }
   .field::placeholder {
-    color: #4f6b82;
+    color: #2c506c;
   }
   .field:focus {
-    background-color: #fff;
+    background-color: rgba(255, 255, 255, 0.8);
     border-color: var(--brand);
     box-shadow: 0 0 0 1px var(--brand), 0 0 0 5px rgba(22, 145, 208, 0.18);
   }
@@ -371,7 +459,7 @@ body {
     height: 30px;
     border-radius: 16px;
     border-start-start-radius: 6px;
-    background: #67849b;
+    background: #4c6c86;
     cursor: pointer;
     transition: background-color 180ms ease;
   }
@@ -434,7 +522,10 @@ body {
     text-align: -webkit-match-parent;
     text-align: match-parent;
     font-weight: 500;
-    opacity: 0.86;
+    opacity: 0.94;
+  }
+  .btn-primary .en {
+    opacity: 1;
   }
 
   /* ---------- Small parts ---------- */
@@ -467,14 +558,14 @@ body {
     overflow: hidden;
     border-radius: 18px;
     border-start-start-radius: 6px;
-    background: rgba(255, 255, 255, 0.46);
+    background: rgba(255, 255, 255, 0.26);
   }
   .skeleton::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
     animation: sweep 1.5s linear infinite;
   }
   @keyframes sweep {
@@ -497,10 +588,10 @@ body {
     inset: 0 50% 0 auto;
     width: 100vw;
     transform: translateX(50%);
-    background: linear-gradient(180deg, rgba(226, 243, 254, 0.94), rgba(226, 243, 254, 0.72));
+    background: linear-gradient(180deg, rgba(222, 244, 255, 0.8), rgba(206, 234, 252, 0.5));
     -webkit-backdrop-filter: blur(16px) saturate(1.5);
     backdrop-filter: blur(16px) saturate(1.5);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.9), 0 14px 26px -22px rgba(15, 76, 124, 0.7);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8), 0 14px 26px -20px rgba(6, 50, 92, 0.6);
     pointer-events: none;
   }
   .topbar > * {
@@ -669,10 +760,14 @@ body {
 
 /* ---------- Preferences ---------- */
 @media (prefers-reduced-transparency: reduce) {
+  .backdrop-star {
+    display: none;
+  }
   .glass,
   .glass-live,
+  .glass-strong,
   .topbar::before {
-    background: #eef7fe;
+    background: #dff1fd;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

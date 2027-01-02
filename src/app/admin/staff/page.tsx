@@ -99,7 +99,7 @@ export default function StaffPage() {
                 <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px] text-ink-2">
                   <span className="num font-semibold text-ink">{e.employee_no}</span>
                   {e.job_title && <bdi>{e.job_title}</bdi>}
-                  <span className="tag bg-blue/10 text-sky">{e.allowed_shifts?.length ? <span className="num">{e.allowed_shifts.join(" ")}</span> : "كل الشفتات"}</span>
+                  <span className="tag lens text-sky">{e.allowed_shifts?.length ? <span className="num">{e.allowed_shifts.join(" ")}</span> : "كل الشفتات"}</span>
                 </p>
               </div>
             </div>

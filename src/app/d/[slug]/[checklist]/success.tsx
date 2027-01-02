@@ -108,7 +108,7 @@ export function Success({
         <motion.div {...rise(0.4)} className="mt-5">
           <Summary checklist={checklist} values={values} />
           {flagged && (
-            <p className="cell mt-3 flex gap-3 bg-white/70 p-4 text-[15px] font-semibold leading-snug text-danger">
+            <p className="cell mt-3 flex gap-3 p-4 text-[15px] font-semibold leading-snug text-danger">
               <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" />
               <span>
                 توجد قراءة خارج المدى أو صنف ناقص. أبلغ مسؤول الشفت.
@@ -145,7 +145,7 @@ function Summary({ checklist, values }: { checklist: Checklist; values: Record<s
   const checks = checklist.fields.filter((f) => f.type === "check");
   const absent = checks.filter((f) => values[f.key] === false);
   const rest = checklist.fields.filter((f) => f.type !== "check" && f.type !== "heading" && values[f.key] !== undefined && values[f.key] !== null && values[f.key] !== "");
-  const tag = "tag min-h-8 bg-white/70 text-[14px]";
+  const tag = "tag min-h-8 lens text-[14px]";
   return (
     <ul className="flex flex-wrap justify-center gap-1.5">
       {checks.length > 0 && (

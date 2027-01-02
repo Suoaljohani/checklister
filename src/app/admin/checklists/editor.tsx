@@ -103,7 +103,7 @@ export function ChecklistEditor({ initial, departments, onClose, onSaved }: { in
           hint="يكتب الموظف كلمة مرور حسابه كل مرة يفتحها. تحتاج حسابات موظفين."
           checked={!!d.locked}
           onChange={(locked) => patch({ locked })}
-          className="cell bg-white/70 px-4 py-3"
+          className="cell px-4 py-3"
         />
         <ShiftSettings d={d} onChange={patch} />
 

@@ -112,7 +112,7 @@ export function NewsFeed() {
     <PageMotion>
       <main className="fixed inset-0 z-40">
         {/* Full screen on phones, a phone-shaped stage on larger screens. */}
-        <div className="relative mx-auto h-full w-full max-w-[520px] overflow-hidden bg-[#0b3357] text-white sm:h-[calc(100%-48px)] sm:translate-y-6 sm:rounded-[44px] sm:rounded-ss-[14px] sm:shadow-[0_40px_80px_-40px_rgba(15,76,124,.9)]">
+        <div className="relative mx-auto h-full w-full max-w-[520px] overflow-hidden bg-[#0b3357] text-white [--lens:linear-gradient(150deg,#f4fcff,#cbe7fb)] sm:h-[calc(100%-48px)] sm:translate-y-6 sm:rounded-[44px] sm:rounded-ss-[14px] sm:shadow-[0_40px_80px_-40px_rgba(15,76,124,.9)]">
           <h1 className="sr-only">الأخبار</h1>
           <div ref={scroller} tabIndex={0} aria-label="منشورات الأخبار" className="no-scrollbar h-full snap-y snap-mandatory overflow-y-scroll overscroll-contain outline-none">
             {posts?.map((p, i) => <Slide key={p.id} post={p} index={i} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} />)}
@@ -120,12 +120,12 @@ export function NewsFeed() {
           </div>
 
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
-            <Link href="/" transitionTypes={BACK} className="btn btn-ghost btn-sm btn-icon tap pointer-events-auto bg-white text-ink" aria-label="رجوع">
+            <Link href="/" transitionTypes={BACK} className="btn btn-ghost btn-sm btn-icon tap pointer-events-auto text-ink" aria-label="رجوع">
               <ArrowRight className="h-5 w-5" />
             </Link>
             {posts?.[active]?.kind === "video" && (
               <button
-                className="btn btn-ghost btn-sm btn-icon tap pointer-events-auto bg-white text-ink"
+                className="btn btn-ghost btn-sm btn-icon tap pointer-events-auto text-ink"
                 onClick={() => setMuted((m) => !m)}
                 aria-label={muted ? "تشغيل الصوت" : "كتم الصوت"}
               >
@@ -159,7 +159,7 @@ export function NewsFeed() {
                   setHint(false);
                   go(1);
                 }}
-                className="btn btn-ghost absolute inset-x-0 top-[calc(max(14px,env(safe-area-inset-top))+2px)] mx-auto w-fit bg-white text-ink"
+                className="btn btn-ghost absolute inset-x-0 top-[calc(max(14px,env(safe-area-inset-top))+2px)] mx-auto w-fit text-ink"
               >
                 <ChevronsUp className="h-5 w-5" /> اسحب للأعلى
               </motion.button>
@@ -295,7 +295,7 @@ function Caption({ post: p }: { post: Post }) {
   }
 
   return (
-    <div className="glass absolute inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] bg-white/85 p-4 text-ink [--r:30px]">
+    <div className="glass-strong absolute inset-x-3 bottom-[max(14px,env(safe-area-inset-bottom))] p-4 text-ink [--r:30px]">
       <div className="flex items-center gap-3">
         <Image src="/brand/mark.svg" alt="" width={89} height={86} className="h-9 w-auto shrink-0" unoptimized />
         <div className="min-w-0 flex-1 leading-snug">

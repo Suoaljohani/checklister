@@ -19,7 +19,7 @@ export function ShiftStrip({ statuses, block }: { statuses: ShiftStatus[]; block
           <li
             key={s.code}
             aria-current={s.state === "open" ? "true" : undefined}
-            className={cx("petal-shape flex min-w-0 flex-1 flex-col items-center px-1 pb-2.5 pt-3 text-center leading-tight [--r:22px] [--tight:7px]", s.state === "open" ? "bg-white shadow-[0_12px_22px_-14px_rgba(15,76,124,.6)]" : "bg-white/35")}
+            className={cx("petal-shape flex min-w-0 flex-1 flex-col items-center px-1 pb-2.5 pt-3 text-center leading-tight [--r:22px] [--tight:7px]", s.state === "open" ? "lens-on" : "bg-surface")}
           >
             <Drop value={s.state === "done" ? 1 : 0} tone={s.state === "missed" ? "danger" : "blue"} size={22} />
             <span className="mt-1.5 text-[15px] font-bold">{SHIFT_NAMES[s.code].ar}</span>

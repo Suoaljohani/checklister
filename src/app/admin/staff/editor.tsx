@@ -90,7 +90,7 @@ export function StaffEditor({ initial, checklists, onClose, onSaved }: { initial
           hint="للإحصائية فقط، ولا تمنع الموظف من أي تشييك. إذا لم تحدد شيئًا تُحسب كل القوائم."
           className="sm:col-span-2"
         >
-          <ul className="cell scroll-thin max-h-64 overflow-y-auto bg-white/70 px-2 py-1">
+          <ul className="cell scroll-thin max-h-64 overflow-y-auto px-2 py-1">
             {checklists
               .filter((c) => c.active || tracked.includes(c.id))
               .map((c) => (

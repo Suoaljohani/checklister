@@ -123,7 +123,7 @@ function Nurse({ n, count, most, data, period }: { n: NurseStats; count: number;
               {!n.active && <span className="ms-2 font-semibold text-warn">حساب موقوف</span>}
             </span>
           </span>
-          {count === 0 && <span className="tag shrink-0 bg-[#fff0cf] text-warn">لم يشيّك</span>}
+          {count === 0 && <span className="tag shrink-0 bg-warn-soft text-warn">لم يشيّك</span>}
           {/* Remounts when the number changes, so a new check is noticed. */}
           <motion.span
             key={`${period}-${count}`}
@@ -137,7 +137,7 @@ function Nurse({ n, count, most, data, period }: { n: NurseStats; count: number;
           </motion.span>
           <ChevronDown className={cx("h-5 w-5 shrink-0 text-ink-3 transition-transform duration-200", open && "rotate-180")} />
         </span>
-        <span className="mt-2.5 block h-2 rounded-full bg-blue/10" aria-hidden>
+        <span className="mt-2.5 block h-2 rounded-full bg-white/45" aria-hidden>
           <span className="block h-full origin-right rounded-e-[4px] bg-teal transition-transform duration-500 ease-(--ease-out)" style={{ transform: `scaleX(${count / most})` }} />
         </span>
       </button>
@@ -166,7 +166,7 @@ function Details({ n, data, period }: { n: NurseStats; data: Statistics; period:
   const last = n.last_at ? zoned(n.last_at) : null;
   const nameOf = (id: string) => data.checklist_names[id];
   return (
-    <div className="cell mx-1 mb-4 grid gap-6 bg-white/70 p-4 sm:grid-cols-2">
+    <div className="cell mx-1 mb-4 grid gap-6 p-4 sm:grid-cols-2">
       <Table
         title={<Bi ar="كل شهر" en="By month" />}
         rows={data.months.toReversed().map((m) => ({ id: m, ar: monthName(m, "ar"), en: monthName(m, "en"), value: n.months[m] ?? 0 }))}

@@ -34,7 +34,7 @@ export function Choice<T extends string>({
   }
 
   return (
-    <div ref={list} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cx("flex rounded-[24px] rounded-ss-[8px] bg-white/45 p-1", className)}>
+    <div ref={list} role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cx("flex rounded-[24px] rounded-ss-[8px] bg-surface shadow-[inset_0_0_0_1px_rgba(255,255,255,.55),inset_0_2px_6px_-2px_rgba(6,50,92,.28)] p-1", className)}>
       {options.map((o) => {
         const on = o.value === value;
         return (

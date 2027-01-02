@@ -63,7 +63,7 @@ export function AdminNotes({ checklistId, slug, refresh }: { checklistId: string
               عن تشييكك يوم {z.dayAr} <span className="num text-ink">{z.date}</span> الساعة <span className="num text-ink">{z.clock}</span>
             </span>
           </p>
-          <p dir="auto" className="cell whitespace-pre-wrap break-words bg-white/80 p-4 text-[18px] font-semibold leading-relaxed">
+          <p dir="auto" className="cell whitespace-pre-wrap break-words p-4 text-[18px] font-semibold leading-relaxed">
             {n.text}
           </p>
           {err && (

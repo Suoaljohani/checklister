@@ -110,12 +110,12 @@ export function SignatureSheet({
         توقيعك يؤكد أن <bdi className="font-bold text-ink">{name}</bdi> هو من تحقق من البنود.
       </p>
 
-      <div className="petal-shape relative mt-4 h-[220px] overflow-hidden bg-white shadow-[inset_0_0_0_1px_rgba(11,74,124,.3),inset_0_8px_18px_-12px_rgba(15,76,124,.45)] [--r:28px]">
+      <div className="petal-shape relative mt-4 h-[220px] overflow-hidden bg-white/70 shadow-[inset_0_0_0_1px_rgba(11,74,124,.3),inset_0_8px_18px_-12px_rgba(15,76,124,.45)] [--r:28px]">
         {mode === "saved" && saved ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- a data URL from this phone */}
             <img src={saved} alt="توقيعك المحفوظ" className="absolute inset-0 m-auto max-h-[70%] max-w-[80%] object-contain" />
-            <span className="tag absolute end-3 top-3 bg-green/10 text-green">
+            <span className="tag absolute end-3 top-3 bg-green-soft text-green">
               <Check className="h-3.5 w-3.5" strokeWidth={3} /> محفوظ على جوالك
             </span>
           </>

@@ -29,7 +29,7 @@ export function Sparkline({ row, className }: { row: Row; className?: string }) 
         <polyline points={values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ")} fill="none" stroke="var(--brand)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         {values.map((v, i) =>
           isOut(v) || i === values.length - 1 ? (
-            <circle key={i} cx={x(i)} cy={y(v)} r="4" fill={isOut(v) ? "var(--danger)" : "var(--brand)"} stroke="#f4faff" strokeWidth="2" />
+            <circle key={i} cx={x(i)} cy={y(v)} r="4" fill={isOut(v) ? "var(--danger)" : "var(--brand)"} stroke="#dff2fd" strokeWidth="2" />
           ) : null,
         )}
       </svg>

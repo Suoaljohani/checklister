@@ -3,8 +3,8 @@ import { cx, formatValue, isOutOfRange } from "@/lib/utils";
 
 const MISSING_SHOWN = 4;
 const VALUES_SHOWN = 8;
-const PLAIN = "bg-white/80 text-ink shadow-[inset_0_0_0_1px_var(--line)]";
-const BAD = "bg-danger/10 text-danger";
+const PLAIN = "lens text-ink";
+const BAD = "bg-danger-soft text-danger";
 
 /** A record in one line: how many items were ticked, what was missing, and the readings. */
 export function Readings({ c, r }: { c: Checklist; r: Submission }) {

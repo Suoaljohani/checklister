@@ -158,7 +158,7 @@ function AccountRow({ row }: { row: Row }) {
             className="flex flex-wrap gap-1.5 overflow-hidden"
           >
             {missed.map((m) => (
-              <li key={m.date + m.code} className="tag num mb-3 bg-danger/10 text-danger">
+              <li key={m.date + m.code} className="tag num mb-3 bg-danger-soft text-danger">
                 {m.date.slice(8)}/{m.date.slice(5, 7)} {m.code}
               </li>
             ))}

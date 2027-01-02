@@ -14,7 +14,7 @@ export function PetalRail({ departments, current }: { departments: Dep[]; curren
         {departments.map((d) => {
           const here = d.slug === current;
           const petal = (
-            <span className={cx("grid h-[52px] w-[48px] place-items-center rounded-[24px] rounded-ss-[7px]", here && "bg-white shadow-[0_10px_20px_-10px_rgba(15,76,124,.55)]")}>
+            <span className={cx("grid h-[52px] w-[48px] place-items-center rounded-[24px] rounded-ss-[7px]", here && "lens-on")}>
               <Drop value={progress(d)} size={23} />
             </span>
           );

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Arabic, JetBrains_Mono } from "next/font/google";
+import { Backdrop } from "@/components/backdrop";
 import { Copyright } from "@/components/copyright";
 import { PressLight } from "@/components/press-light";
 import "./globals.css";
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#e2f5fe",
+  themeColor: "#dcf5fe",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ar" dir="rtl" className={`${plex.variable} ${mono.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <div className="backdrop" aria-hidden />
+        <Backdrop />
         <PressLight />
         <div className="flex flex-1 flex-col">{children}</div>
         <Copyright />

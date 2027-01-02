@@ -15,7 +15,7 @@ export function Drop({ value, size = 28, tone = "blue", className }: { value: nu
       <clipPath id={id}>
         <path d={PATH} />
       </clipPath>
-      <path d={PATH} fill={tone === "light" ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.75)"} />
+      <path d={PATH} fill={tone === "light" ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.5)"} />
       <g clipPath={`url(#${id})`}>
         <rect
           x="0"

@@ -21,7 +21,7 @@ export function Row({ off, className, children }: { /** Hidden from staff, or sw
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.16 } }}
       transition={{ duration: 0.34, ease: EASE }}
-      className={cx("glass", off && "[&_[data-dim]]:opacity-65", className)}
+      className={cx("glass", off && "[&_[data-dim]]:opacity-80", className)}
     >
       {children}
     </motion.li>
@@ -31,7 +31,7 @@ export function Row({ off, className, children }: { /** Hidden from staff, or sw
 /** The petal at the start of a row, with an icon or a letter on it. */
 export function RowMark({ children }: { children: React.ReactNode }) {
   return (
-    <span data-dim className="petal-shape grid h-12 w-12 shrink-0 place-items-center bg-white/90 text-[19px] font-bold text-blue shadow-[0_10px_18px_-12px_rgba(15,76,124,.7)] [--r:20px] [--tight:6px]">
+    <span data-dim className="petal-shape grid h-12 w-12 shrink-0 place-items-center lens text-[19px] font-bold text-blue [--r:20px] [--tight:6px]">
       {children}
     </span>
   );

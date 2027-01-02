@@ -108,7 +108,7 @@ export function ReportView() {
           <section className="glass p-5 sm:p-6">
             {c && data ? (
               <div className="flex items-start gap-4">
-                <span className="petal-shape grid h-14 w-14 shrink-0 place-items-center bg-white/80 text-blue [--r:22px] [--tight:7px]">
+                <span className="petal-shape grid h-14 w-14 shrink-0 place-items-center lens text-blue [--r:22px] [--tight:7px]">
                   <Icon name={c.icon} className="h-7 w-7" />
                 </span>
                 <div className="min-w-0 flex-1">
