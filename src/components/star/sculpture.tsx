@@ -9,6 +9,9 @@ import css from "./star.module.css";
 const PLANES: Plane[] = ["dark", "light"];
 const place = ([left, top, width, height]: Box) => ({ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` });
 
+/** React holds a whole page back until its images have loaded, unless they have a load handler. The star can fill in. */
+const dontWait = () => {};
+
 /** One glass layer. `share` is its part of the star's width, so the browser picks the right file. */
 function Layer({ name, width, share, ...rest }: { name: string; width: string; share: number } & React.ComponentProps<"img">) {
   return (
@@ -17,6 +20,7 @@ function Layer({ name, width, share, ...rest }: { name: string; width: string; s
       alt=""
       draggable={false}
       decoding="async"
+      onLoad={dontWait}
       src={`/star/${name}-800.webp`}
       srcSet={`/star/${name}-800.webp ${Math.round(800 * share)}w, /star/${name}-1400.webp ${Math.round(1400 * share)}w`}
       sizes={`calc(${width} * ${share.toFixed(2)})`}
@@ -65,7 +69,7 @@ export function Sculpture({
       <motion.div className={css.scene} style={tilt}>
         <div className={cx(css.plane, css.shadow)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- one small static layer */}
-          <img src="/star/shadow-700.webp" alt="" className={css.cover} draggable={false} />
+          <img src="/star/shadow-700.webp" alt="" className={css.cover} draggable={false} onLoad={dontWait} />
         </div>
         {PLANES.map((plane) => (
           <div key={plane} className={cx(css.plane, css[plane])}>
@@ -76,6 +80,7 @@ export function Sculpture({
                 <div
                   key={i}
                   className={css.piece}
+                  data-glass={plane === "light" ? i : undefined}
                   data-hot={hot === i || active === i}
                   data-quiet={active !== undefined && active !== i && hot !== i}
                   style={{ ...place(petal[plane]), "--i": i, "--dx": d.x.toFixed(3), "--dy": d.y.toFixed(3) } as React.CSSProperties}

@@ -5,14 +5,15 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, ViewTransition } from "react";
 import { HandoverLink } from "@/components/handover-link";
 import { NewsButton } from "@/components/news-button";
-import { FORWARD, PageMotion } from "@/components/page-motion";
+import { FORWARD, PageMotion, shared } from "@/components/page-motion";
 import { clearSavedSignature, setLastDept, useStaff, type Staff } from "@/components/staff";
 import { StaffHeader } from "@/components/staff-header";
 import { PetalRail } from "@/components/star/petal-rail";
 import { Sculpture } from "@/components/star/sculpture";
 import { StarNav } from "@/components/star/star-nav";
 import { PETALS } from "@/components/star/layers";
-import { DEPARTMENTS_URL, fullName, progress, type Departments } from "@/lib/departments";
+import { diveShare } from "@/components/star/dive";
+import { DEPARTMENTS_URL, departmentUrl, fullName, progress, type Departments } from "@/lib/departments";
 import { useLive } from "@/lib/use-live";
 import { useWide } from "@/lib/use-wide";
 import { AccountButton } from "./account-sheet";
@@ -24,7 +25,7 @@ export function DepartmentView() {
   const router = useRouter();
   // Set when someone scanned a checklist's QR code but still has to sign in.
   const next = useSearchParams().get("next");
-  const { data, error } = useLive<DepartmentData>(`/api/public/departments/${slug}`, 60_000);
+  const { data, error } = useLive<DepartmentData>(departmentUrl(slug), 60_000);
   const { data: all } = useLive<Departments>(DEPARTMENTS_URL, 60_000);
   const { staff, setStaff, ready, mode, signIn, signOut } = useStaff();
   const [editing, setEditing] = useState(false);
@@ -59,46 +60,48 @@ export function DepartmentView() {
   if (error === "missing") return <Missing />;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-      <StaffHeader back="/" star={!wide && signedIn} title={signedIn && department ? fullName(department) : undefined}>
-        <NewsButton />
-        {signedIn && <AccountButton staff={staff} mode={mode} onLeave={onLeave} />}
-      </StaffHeader>
+    <PageMotion>
+      <div data-page className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <StaffHeader back="/" department={slug} star={!wide && signedIn} title={signedIn && department ? fullName(department) : undefined}>
+          <NewsButton />
+          {signedIn && <AccountButton staff={staff} mode={mode} onLeave={onLeave} />}
+        </StaffHeader>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10">
-        {wide && (
-          <StarNav departments={departments} current={slug} width="560px" className="sticky top-24 col-start-2 row-start-1 mx-auto w-full max-w-[540px] self-start" />
-        )}
-        <PageMotion key={slug}>
-          <main className="col-start-1 row-start-1 pb-4 pt-2">
-            {!ready || !data ? (
-              <div className="skeleton h-[420px] [--r:30px]" role="status" aria-label="جارٍ التحميل" />
-            ) : signedIn ? (
-              <div className="flex items-start gap-2.5">
-                {!wide && departments && departments.length > 1 && <PetalRail departments={departments} current={slug} />}
-                <div className="min-w-0 flex-1">
-                  <CheckList data={data} />
-                  {mode === "accounts" && <HandoverLink key={staff.no} slug={slug} className="mt-3" />}
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10">
+          {wide && (
+            <StarNav departments={departments} current={slug} width="560px" className="sticky top-24 col-start-2 row-start-1 mx-auto w-full max-w-[540px] self-start" />
+          )}
+          <ViewTransition name="lists" share={{ "petal-beside": "dive", default: "none" }} default="none" onShare={diveShare}>
+            <main data-lists className="col-start-1 row-start-1 pb-4 pt-2">
+              {!ready || !data ? (
+                <div className="skeleton h-[420px] [--r:30px]" role="status" aria-label="جارٍ التحميل" />
+              ) : signedIn ? (
+                <div className="flex items-start gap-2.5">
+                  {!wide && departments && departments.length > 1 && <PetalRail departments={departments} current={slug} />}
+                  <div className="min-w-0 flex-1">
+                    <CheckList data={data} />
+                    {mode === "accounts" && <HandoverLink key={staff.no} slug={slug} className="mt-3" />}
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <Welcome star={!wide} levels={departments?.slice(0, PETALS.length).map(progress) ?? []} active={departments?.findIndex((d) => d.slug === slug)}>
-                <h1 className="text-[clamp(23px,6.6vw,34px)] font-bold leading-[1.35]">{fullName(data.department)}</h1>
-                {data.department.name_ar.trim() && (
-                  <p lang="en" className="en text-[15px] text-ink-2">
-                    {data.department.name_en}
+              ) : (
+                <Welcome star={!wide} levels={departments?.slice(0, PETALS.length).map(progress) ?? []} active={departments?.findIndex((d) => d.slug === slug)}>
+                  <h1 className="text-[clamp(23px,6.6vw,34px)] font-bold leading-[1.35]">{fullName(data.department)}</h1>
+                  {data.department.name_ar.trim() && (
+                    <p lang="en" className="en text-[15px] text-ink-2">
+                      {data.department.name_en}
+                    </p>
+                  )}
+                  <p className="mb-5 mt-2 text-[15.5px] text-ink-2">
+                    {mode === "accounts" ? "أدخل رقمك وكلمة مرورك لفتح القوائم." : "اكتب اسمك لتبدأ التشييك."}
                   </p>
-                )}
-                <p className="mb-5 mt-2 text-[15.5px] text-ink-2">
-                  {mode === "accounts" ? "أدخل رقمك وكلمة مرورك لفتح القوائم." : "اكتب اسمك لتبدأ التشييك."}
-                </p>
-                <SignIn mode={mode} staff={staff} onAccount={onAccount} onName={onName} />
-              </Welcome>
-            )}
-          </main>
-        </PageMotion>
+                  <SignIn mode={mode} staff={staff} onAccount={onAccount} onName={onName} />
+                </Welcome>
+              )}
+            </main>
+          </ViewTransition>
+        </div>
       </div>
-    </div>
+    </PageMotion>
   );
 }
 
@@ -108,7 +111,7 @@ function Welcome({ star, levels, active, children }: { star: boolean; levels: nu
   return (
     <div className="mx-auto max-w-md lg:max-w-none">
       {star && (
-        <ViewTransition name="star" share="morph" default="none">
+        <ViewTransition name="star" share={shared("morph")} default="none">
           <Sculpture levels={levels} active={petal} width="300px" className="mx-auto -mb-16 w-[min(74vw,300px)]" />
         </ViewTransition>
       )}

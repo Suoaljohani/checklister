@@ -24,15 +24,15 @@ export function HomeView() {
   const hello = now && greeting(now);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-      <StaffHeader>
-        <NewsButton />
-        <Link href="/admin" className="btn btn-ghost btn-sm btn-icon tap" aria-label="دخول الإدارة">
-          <UserRound className="h-5 w-5" strokeWidth={1.8} />
-        </Link>
-      </StaffHeader>
+    <PageMotion>
+      <div data-page className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <StaffHeader>
+          <NewsButton />
+          <Link href="/admin" className="btn btn-ghost btn-sm btn-icon tap" aria-label="دخول الإدارة">
+            <UserRound className="h-5 w-5" strokeWidth={1.8} />
+          </Link>
+        </StaffHeader>
 
-      <PageMotion>
         <main className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-180px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-x-10">
           <section className="pt-1 lg:self-end lg:pb-7" style={{ visibility: hello ? "visible" : "hidden" }}>
             <h1 className="text-[clamp(28px,7.6vw,52px)] font-bold leading-[1.3]">
@@ -64,8 +64,8 @@ export function HomeView() {
             {error && !deps ? <Offline retry={reload} /> : deps && deps.length > 0 && <NextCard dep={nextCheck(deps, getLastDept())} />}
           </div>
         </main>
-      </PageMotion>
-    </div>
+      </div>
+    </PageMotion>
   );
 }
 

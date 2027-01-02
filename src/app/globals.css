@@ -680,7 +680,9 @@ body {
  * Forward goes deeper: in Arabic that is to the left. Going back reverses it.
  * The star keeps its identity from page to page and travels instead of fading.
  */
+/* React shrinks this box to nothing, which in a right-to-left page moves it, and every page inside, off to the right. */
 ::view-transition {
+  right: auto;
   pointer-events: none;
 }
 ::view-transition-old(root) {
@@ -704,6 +706,22 @@ body {
 ::view-transition-new(.nav-back) {
   --slide: 36px;
   animation: 220ms ease 70ms both vt-fade, 380ms var(--ease-out) 70ms both vt-slide;
+}
+/* Through a petal: star/dive.ts moves both pages. */
+::view-transition-group(.dive),
+::view-transition-old(.dive),
+::view-transition-new(.dive) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* A moving page is a picture, and glass in a picture blurs nothing: the star behind steps back until the page is real again. */
+html:active-view-transition-type(nav-forward, nav-back, petal-in, petal-out, petal-beside) .backdrop-star {
+  opacity: 0;
+  transition-duration: 90ms;
+}
+/* The footer is in neither page: it waits until the camera has arrived. */
+html:active-view-transition-type(petal-in, petal-out) .site-footer {
+  animation: 220ms ease 380ms both vt-fade;
 }
 ::view-transition-old(.fade) {
   animation: 120ms ease both vt-fade reverse;

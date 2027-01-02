@@ -76,10 +76,10 @@ function Visit({ onSpent }: { onSpent: () => void }) {
   });
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
-      <StaffHeader back={back} title={title} />
-      {staff && data && !done && <AdminNotes checklistId={id} slug={slug} refresh={form.noteCheck} />}
-      <PageMotion>
+    <PageMotion>
+      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
+        <StaffHeader back={back} title={title} />
+        {staff && data && !done && <AdminNotes checklistId={id} slug={slug} refresh={form.noteCheck} />}
         {form.missing ? (
           <NotAvailable back={back} />
         ) : form.locked ? (
@@ -185,11 +185,11 @@ function Visit({ onSpent }: { onSpent: () => void }) {
             </form>
           </main>
         )}
-      </PageMotion>
 
-      <SignatureSheet open={form.signing} busy={form.busy} name={staff?.name ?? ""} onClose={form.closeSignature} onConfirm={form.submit} />
-      <AnimatePresence>{done && data && <Success {...done} checklist={data.checklist} department={data.department} values={form.values} />}</AnimatePresence>
-    </div>
+        <SignatureSheet open={form.signing} busy={form.busy} name={staff?.name ?? ""} onClose={form.closeSignature} onConfirm={form.submit} />
+        <AnimatePresence>{done && data && <Success {...done} checklist={data.checklist} department={data.department} values={form.values} />}</AnimatePresence>
+      </div>
+    </PageMotion>
   );
 }
 

@@ -1,6 +1,7 @@
 import type { Department } from "./types";
 
 export const DEPARTMENTS_URL = "/api/public/departments";
+export const departmentUrl = (slug: string) => `${DEPARTMENTS_URL}/${slug}`;
 
 export type NextCheck = { id: string; title_en: string; title_ar: string; icon: string; until?: string; left: number | null };
 export type Dep = Department & { count: number; done: number; pending: number; next: NextCheck | null };

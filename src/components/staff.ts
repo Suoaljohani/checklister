@@ -33,10 +33,13 @@ export function hasStoredStaff() {
  * open: no staff accounts exist, staff type their name.
  * accounts: staff sign in with employee number + password; the server session is the source of truth.
  */
+/** What the last page of this visit knew, so the next one opens complete. Every page still asks the server. */
+let known: { mode: StaffMode; staff: Staff | null } | null = null;
+
 export function useStaff() {
-  const [staff, setStaffState] = useState<Staff | null>(null);
-  const [mode, setMode] = useState<StaffMode>("open");
-  const [ready, setReady] = useState(false);
+  const [staff, setStaffState] = useState(known?.staff ?? null);
+  const [mode, setMode] = useState<StaffMode>(known?.mode ?? "open");
+  const [ready, setReady] = useState(known !== null);
   useEffect(() => {
     let local: Staff | null = null;
     try {
@@ -48,6 +51,7 @@ export function useStaff() {
       .then((j: { mode: StaffMode; staff: Staff | null }) => {
         setMode(j.mode);
         const s = j.mode === "accounts" ? j.staff : local;
+        known = { mode: j.mode, staff: s };
         setStaffState(s);
         persist(s);
       })
@@ -55,6 +59,7 @@ export function useStaff() {
       .finally(() => setReady(true));
   }, []);
   const setStaff = (s: Staff | null) => {
+    if (known) known = { ...known, staff: s };
     persist(s);
     // A transition, so signing in and out can animate the page (see ViewTransition in department-view).
     startTransition(() => setStaffState(s));

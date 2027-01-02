@@ -15,7 +15,7 @@ export function Copyright() {
   }, []);
 
   return (
-    <footer className="px-4 pb-(--safe-b) pt-12 text-center text-[13px] leading-7 text-ink-2 print:hidden">
+    <footer className="site-footer px-4 pb-(--safe-b) pt-12 text-center text-[13px] leading-7 text-ink-2 print:hidden">
       <div className="glass mx-auto w-fit px-5 py-2 [--r:22px] [--tight:7px]">
         <p>
           جميع الحقوق محفوظة، مستشفى الحديثة العام <span className="num">{year}</span> ©

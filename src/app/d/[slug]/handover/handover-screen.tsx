@@ -52,9 +52,9 @@ export function HandoverScreen() {
   else body = <Exchange key={h.id} h={h} me={staff.name} busy={busy} error={error} act={act} />;
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4">
-      <StaffHeader back={`/d/${slug}`} title="تسليم الشفت" />
-      <PageMotion>
+    <PageMotion>
+      <div className="mx-auto w-full max-w-lg px-4">
+        <StaffHeader back={`/d/${slug}`} title="تسليم الشفت" />
         <main className="pt-2">
           <h1 className="text-[28px] font-bold leading-tight">تسليم الشفت</h1>
           <p lang="en" className="en mb-5 text-[16px] text-ink-2">
@@ -65,8 +65,8 @@ export function HandoverScreen() {
             © <span className="num">2026</span> Shift endorsement by <span className="font-bold text-sky">Nalanazi125</span>
           </p>
         </main>
-      </PageMotion>
-    </div>
+      </div>
+    </PageMotion>
   );
 }
 
