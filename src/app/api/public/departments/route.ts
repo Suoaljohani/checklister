@@ -24,22 +24,29 @@ export async function GET(req: NextRequest) {
   const { minute } = hospitalClock(now);
   const card = (c: Checklist, until?: string) => ({ id: c.id, title_en: c.title_en, title_ar: c.title_ar, icon: c.icon, until });
 
+  const departments = deps
+    .filter((d) => d.active)
+    .map((d) => {
+      const mine = checklists
+        .filter((c) => c.active && c.department_id === d.id)
+        .map((c) => ({ c, ...standing(c, recent.filter((r) => r.checklist_id === c.id), now) }));
+      const pending = mine.filter((x) => x.pending).sort((a, b) => minutesLeft(a.until, minute) - minutesLeft(b.until, minute));
+      const next = pending[0];
+      return {
+        ...d,
+        count: mine.length,
+        done: mine.filter((x) => x.done).length,
+        pending: pending.length,
+        next: next ? { ...card(next.c, next.until), left: next.until ? minutesLeft(next.until, minute) : null } : null,
+      };
+    });
+
   return Response.json({
-    departments: deps
-      .filter((d) => d.active)
-      .map((d) => {
-        const mine = checklists
-          .filter((c) => c.active && c.department_id === d.id)
-          .map((c) => ({ c, ...standing(c, recent.filter((r) => r.checklist_id === c.id), now) }));
-        const pending = mine.filter((x) => x.pending).sort((a, b) => minutesLeft(a.until, minute) - minutesLeft(b.until, minute));
-        const next = pending[0];
-        return {
-          ...d,
-          count: mine.length,
-          done: mine.filter((x) => x.done).length,
-          pending: pending.length,
-          next: next ? { ...card(next.c, next.until), left: next.until ? minutesLeft(next.until, minute) : null } : null,
-        };
-      }),
+    departments,
+    // Not read by this version. Pages opened before the redesign still need it until they are reloaded.
+    today: {
+      done: departments.reduce((n, d) => n + d.done, 0),
+      total: departments.reduce((n, d) => n + d.count, 0),
+    },
   });
 }
