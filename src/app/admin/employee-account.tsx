@@ -1,41 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, CircleCheck, CircleX, UserRoundCheck } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, CircleCheck, CircleX } from "lucide-react";
+import { Bi } from "@/components/bi";
+import { Counter } from "@/components/counter";
+import { Drop } from "@/components/drop";
+import { EASE } from "@/components/motion";
 import type { EmployeeAccount as Account } from "@/lib/slots";
 import type { Employee } from "@/lib/types";
 import { currentMonth, cx, monthNames } from "@/lib/utils";
 import { useData } from "./use-data";
 
-/** Dashboard box: pick an employee, see what they checked and what they missed. */
+type Row = Account["rows"][number];
+
+/** Pick an employee, see what they checked and what was missed while they were on duty. */
 export function EmployeeAccount() {
   const { data: staff } = useData<Employee[]>("/api/admin/employees");
   const [id, setId] = useState("");
   const [month, setMonth] = useState(currentMonth());
-  const [open, setOpen] = useState("");
-  const { data: loaded, error } = useData<Account>(id ? `/api/admin/account?employee=${encodeURIComponent(id)}&month=${month}` : null, 15000);
+  const { data: loaded, error } = useData<Account>(id ? `/api/admin/account?employee=${encodeURIComponent(id)}&month=${month}` : null, 15_000);
   // While another choice loads, never show the previous employee's numbers under the new name.
   const data = loaded?.employee_id === id && loaded.month === month ? loaded : null;
-  const rows = data?.rows ?? [];
-  const done = rows.reduce((s, r) => s + r.done, 0);
-  const missed = rows.reduce((s, r) => s + (r.missed?.length ?? 0), 0);
 
   return (
-    <section className="glass mt-4 p-4 sm:p-5" data-testid="account">
-      <div className="mb-3 flex items-center gap-2">
-        <UserRoundCheck className="h-5 w-5 text-sky" />
-        <h2 className="text-[17px] font-semibold">إحصائية الموظف · Employee statistics</h2>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <select className="field sm" value={id} onChange={(e) => setId(e.target.value)} aria-label="Employee · الموظف">
+    <section className="glass self-start p-5 sm:p-6" data-testid="account">
+      <h2 className="section-title">إحصائية الموظف</h2>
+      <p lang="en" className="en text-[14px] text-ink-2">
+        Employee statistics
+      </p>
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+        <select className="field sm" value={id} onChange={(e) => setId(e.target.value)} aria-label="الموظف · Employee">
           <option value="">اختر الموظف · Choose an employee</option>
-          {staff?.filter((e) => e.active || e.id === id).map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
+          {staff
+            ?.filter((e) => e.active || e.id === id)
+            .map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
         </select>
-        <select className="field sm" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month · الشهر">
+        <select className="field sm" value={month} onChange={(e) => setMonth(e.target.value)} aria-label="الشهر · Month">
           {(loaded?.months ?? [currentMonth()]).toReversed().map((m) => (
             <option key={m} value={m}>
               {monthNames(m)}
@@ -45,77 +50,121 @@ export function EmployeeAccount() {
         </select>
       </div>
 
-      {error && id && <p className="mt-3 text-[14px] text-danger">تعذّر التحميل · Could not load</p>}
-      {id && !data && !error && <div className="mt-4 h-28 animate-pulse rounded-2xl bg-white/[0.06]" />}
-      {id && data && (
-        <>
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
-            <Total icon={<CircleCheck className="h-5 w-5 text-green" />} label="شيّك · Checked" value={done} id="done" />
-            <Total icon={<CircleX className="h-5 w-5 text-danger" />} label="ما شيّك · Not checked" value={missed} id="missed" />
-          </div>
-          <table className="mt-4 w-full text-[14px]">
-            <thead>
-              <tr className="text-[12px] text-ink-3">
-                <th className="pb-2 text-left font-medium">القائمة · Checklist</th>
-                <th className="w-16 pb-2 text-right font-medium">شيّك</th>
-                <th className="w-20 pb-2 text-right font-medium">ما شيّك</th>
-              </tr>
-            </thead>
-            {rows.map((r) => (
-              <tbody key={r.id} className="border-t border-ink/10" data-testid="account-row">
-                <tr>
-                  <td className="py-2.5 pr-2 leading-snug">{r.title_en}</td>
-                  <td className="num text-right font-semibold">{r.done}</td>
-                  <td className="text-right">
-                    {r.missed === null ? (
-                      <span className="text-ink-3" title="Not a daily shift checklist">
-                        —
-                      </span>
-                    ) : r.missed.length ? (
-                      <button className="focus-ring num inline-flex items-center gap-1 rounded-lg px-1 py-1 font-semibold text-danger" onClick={() => setOpen(open === r.id ? "" : r.id)} aria-expanded={open === r.id}>
-                        {r.missed.length} <ChevronDown className={cx("h-4 w-4 transition-transform", open === r.id && "rotate-180")} />
-                      </button>
-                    ) : (
-                      <span className="num font-semibold">0</span>
-                    )}
-                  </td>
-                </tr>
-                {open === r.id && !!r.missed?.length && (
-                  <tr>
-                    <td colSpan={3} className="pb-3">
-                      <span className="flex flex-wrap gap-1.5">
-                        {r.missed.map((m) => (
-                          <span key={m.date + m.code} className="num rounded-full bg-danger/10 px-2.5 py-1 text-[12px] font-semibold text-danger">
-                            {m.date.slice(8)}/{m.date.slice(5, 7)} {m.code}
-                          </span>
-                        ))}
-                      </span>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            ))}
-          </table>
-          {!rows.length && <p className="py-4 text-center text-[14px] text-ink-3">لا توجد تشييكات في هذه الفترة · Nothing in this period</p>}
-          <p className="mt-3 text-[12px] leading-5 text-ink-3" dir="rtl">
-            «ما شيّك» = شفت كان الموظف فيه على رأس العمل (سجّل فيه أي تشييك) ولم يشيّك أحد هذه القائمة.
-            {!data.chosen && " لم تُحدَّد قوائم لهذا الموظف، فتظهر كلها. حدّدها من Staff ← تعديل."}
-          </p>
-        </>
+      {!id && (
+        <p className="hint mt-4">
+          <Bi ar="اختر موظفًا لعرض ما شيّكه وما فاته" en="Pick someone to see their checks" className="justify-start!" />
+        </p>
       )}
+      {id && error && !data && (
+        <p role="alert" className="mt-4 text-[15px] font-semibold text-danger">
+          <Bi ar="تعذّر التحميل" en="Could not load" />
+        </p>
+      )}
+      {id && !data && !error && <div className="skeleton mt-4 h-40" />}
+      {data && <Summary data={data} />}
     </section>
   );
 }
 
-function Total({ icon, label, value, id }: { icon: React.ReactNode; label: string; value: number; id: string }) {
+function Summary({ data }: { data: Account }) {
+  const done = data.rows.reduce((n, r) => n + r.done, 0);
+  const missed = data.rows.reduce((n, r) => n + (r.missed?.length ?? 0), 0);
   return (
-    <div className="rounded-2xl bg-white/[0.06] p-3.5">
-      <p className="flex items-center gap-2 text-[13px] text-ink-2">
-        {icon} {label}
+    <>
+      <div className="mt-5 flex items-center gap-4 sm:gap-6">
+        <Drop value={done + missed ? done / (done + missed) : 0} size={58} />
+        <dl className="grid flex-1 grid-cols-2 gap-3">
+          <Total icon={<CircleCheck className="text-green" />} ar="شيّك" en="Checked" value={done} id="done" />
+          <Total icon={<CircleX className="text-danger" />} ar="ما شيّك" en="Not checked" value={missed} id="missed" />
+        </dl>
+      </div>
+      {data.rows.length > 0 ? (
+        <ul className="mt-5">
+          {data.rows.map((r) => (
+            <AccountRow key={r.id} row={r} />
+          ))}
+        </ul>
+      ) : (
+        <p className="py-6 text-center text-[15px] text-ink-2">
+          <Bi ar="لا توجد تشييكات في هذه الفترة" en="Nothing in this period" />
+        </p>
+      )}
+      <p className="hint mt-4">
+        «ما شيّك» يعني شفتًا كان فيه الموظف على رأس العمل ولم يشيّك أحد هذه القائمة.
+        {!data.chosen && " لم تُحدَّد قوائم لهذا الموظف، فتظهر كلها. تحدَّد من صفحة الموظفين."}
       </p>
-      <p className="num mt-1.5 text-[30px] font-semibold leading-none" data-testid={`account-${id}`}>
-        {value}
-      </p>
+    </>
+  );
+}
+
+function Total({ icon, ar, en, value, id }: { icon: React.ReactNode; ar: string; en: string; value: number; id: string }) {
+  return (
+    <div>
+      <dt className="flex items-center gap-1.5 text-[14px] text-ink-2 [&>svg]:h-[18px] [&>svg]:w-[18px]">
+        {icon}
+        <Bi ar={ar} en={en} className="justify-start!" />
+      </dt>
+      <dd className="num text-[34px] font-bold leading-tight" data-testid={`account-${id}`}>
+        <Counter value={value} />
+      </dd>
     </div>
+  );
+}
+
+function AccountRow({ row }: { row: Row }) {
+  const [open, setOpen] = useState(false);
+  const missed = row.missed ?? [];
+  return (
+    <li className="border-t border-line" data-testid="account-row">
+      <div className="flex min-h-[56px] items-center gap-3 py-2">
+        <p className="min-w-0 flex-1 leading-snug">
+          <span className="block text-[15px] font-semibold">{row.title_ar || row.title_en}</span>
+          {row.title_ar && (
+            <span lang="en" className="en block text-[13px] text-ink-2">
+              {row.title_en}
+            </span>
+          )}
+        </p>
+        <span className="num w-9 shrink-0 text-center text-[17px] font-bold" aria-label={`شيّك ${row.done}`}>
+          {row.done}
+        </span>
+        <span className="flex w-[68px] shrink-0 justify-end">
+          {row.missed === null ? (
+            <span className="w-full text-center text-ink-3" title="ليست قائمة يومية بالشفتات">
+              —
+            </span>
+          ) : missed.length ? (
+            <button
+              className="chip tap focus-ring num w-full px-2! text-[16px]! text-danger!"
+              onClick={() => setOpen(!open)}
+              aria-expanded={open}
+              aria-label={`ما شيّك ${missed.length}، عرض الأيام`}
+            >
+              {missed.length}
+              <ChevronDown className={cx("h-4 w-4 transition-transform duration-200", open && "rotate-180")} />
+            </button>
+          ) : (
+            <span className="num w-full text-center text-[17px] font-bold text-ink-3">0</span>
+          )}
+        </span>
+      </div>
+      <AnimatePresence initial={false}>
+        {open && missed.length > 0 && (
+          <motion.ul
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.26, ease: EASE }}
+            className="flex flex-wrap gap-1.5 overflow-hidden"
+          >
+            {missed.map((m) => (
+              <li key={m.date + m.code} className="tag num mb-3 bg-danger-soft text-danger">
+                {m.date.slice(8)}/{m.date.slice(5, 7)} {m.code}
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </li>
   );
 }

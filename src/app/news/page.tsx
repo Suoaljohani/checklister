@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { NewsFeed } from "./news-feed";
 
 export const metadata = {
-  title: "News",
-  description: "News and updates for the Emergency Department.",
+  title: "الأخبار",
+  description: "أخبار قسم الطوارئ في مستشفى الحديثة العام",
 };
 
 export default function NewsPage() {

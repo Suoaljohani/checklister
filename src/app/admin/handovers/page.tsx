@@ -1,78 +1,102 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, CircleCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, TriangleAlert } from "lucide-react";
+import { Choice } from "@/components/choice";
+import { Rise } from "@/components/motion";
 import type { HandoverRecord } from "@/lib/handover";
 import { currentMonth, cx, zoned } from "@/lib/utils";
-import { PageTitle, useData } from "../use-data";
+import { Empty, LoadError, MonthStep, Page, SearchField } from "../ui";
+import { useData } from "../use-data";
+
+const SHOW = [
+  { value: "all", ar: "الكل", en: "All" },
+  { value: "complete", ar: "مكتمل", en: "Complete" },
+  { value: "incomplete", ar: "لم يكتمل", en: "Not completed" },
+] as const;
 
 export default function HandoversPage() {
   const [month, setMonth] = useState(currentMonth());
-  const [only, setOnly] = useState<"all" | "complete" | "incomplete">("all");
+  const [show, setShow] = useState<(typeof SHOW)[number]["value"]>("all");
   const [q, setQ] = useState("");
-  const { data, error } = useData<HandoverRecord[]>(`/api/admin/handovers?month=${month}`, 15000);
-  const rows = (data ?? []).filter(
-    (r) => (only === "all" || r.status === only) && (!q || `${r.out_name} ${r.in_name} ${r.department_name}`.toLowerCase().includes(q.toLowerCase())),
-  );
-  const complete = (data ?? []).filter((r) => r.status === "complete").length;
+  const { data, error } = useData<HandoverRecord[]>(`/api/admin/handovers?month=${month}`, 15_000);
+  const find = q.trim().toLowerCase();
+  const rows = (data ?? []).filter((r) => (show === "all" || r.status === show) && (!find || `${r.out_name} ${r.in_name} ${r.department_name}`.toLowerCase().includes(find)));
+  const complete = data?.filter((r) => r.status === "complete").length;
 
   return (
-    <div>
-      <PageTitle title="Endorsements" sub={data ? `${complete} complete this month · تسليم واستلام الشفتات` : "تسليم واستلام الشفتات"} />
-      <div className="glass mb-4 grid gap-3 p-3 sm:grid-cols-[auto_auto_1fr]">
-        <input type="month" className="field sm" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
-        <select className="field sm" value={only} onChange={(e) => setOnly(e.target.value as typeof only)} aria-label="Status">
-          <option value="all">All</option>
-          <option value="complete">Complete</option>
-          <option value="incomplete">Not completed</option>
-        </select>
-        <input className="field sm" placeholder="Search nurse or room" value={q} onChange={(e) => setQ(e.target.value)} />
+    <Page
+      ar="تسليم الشفتات"
+      en="Shift endorsements"
+      status={
+        complete !== undefined && (
+          <p className="text-[16px] font-semibold text-ink-2" role="status">
+            <span className="num text-[22px] font-bold text-ink">{complete}</span> تسليم مكتمل
+          </p>
+        )
+      }
+    >
+      <div className="glass mb-5 grid items-center gap-2.5 p-3 sm:grid-cols-2 sm:p-4 xl:grid-cols-[1fr_1.2fr_1fr]">
+        <MonthStep value={month} onChange={setMonth} />
+        <Choice label="الحالة" options={[...SHOW]} value={show} onChange={setShow} className="max-xl:order-last max-xl:sm:col-span-2" />
+        <SearchField value={q} onChange={setQ} placeholder="ابحث باسم ممرض أو غرفة" />
       </div>
-      {error && <p className="glass mb-4 p-4 text-[14px] text-danger">Could not load endorsements. If this service is new, database update 0009 may still be needed.</p>}
-      <div className="flex flex-col gap-2.5">
-        {rows.map((r) => {
-          const z = zoned(r.at);
-          const ok = r.status === "complete";
-          return (
-            <article key={r.id} className="glass flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
-              <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", ok ? "bg-green/12 text-green" : "bg-warn/15 text-warn")}>
-                {ok ? <CircleCheck className="h-5 w-5" /> : <TriangleAlert className="h-5 w-5" />}
-              </span>
-              <div className="min-w-[200px] flex-1">
-                <p className="flex flex-wrap items-center gap-2 font-semibold">
-                  <Person name={r.out_name} no={r.out_no} />
-                  <ArrowRight className="h-4 w-4 shrink-0 text-ink-3" aria-label="to" />
-                  <Person name={r.in_name} no={r.in_no} />
-                </p>
-                <p className="mt-0.5 text-[13px] text-ink-3">
-                  {r.department_name}
-                  {!ok && " · Not completed · لم يكتمل"}
-                </p>
-              </div>
-              <div className="sm:text-right">
-                <p className="num text-[14px] font-medium">
-                  {z.date} · {z.time}
-                </p>
-                <p className="num text-[12px] text-ink-3">
-                  {z.dayShort} · {r.from} → {r.to}
-                </p>
-              </div>
-            </article>
-          );
-        })}
-        {data && !rows.length && <p className="glass p-10 text-center text-ink-3">No endorsements here yet.</p>}
-        {!data && !error && <div className="glass h-24 animate-pulse" />}
-      </div>
-    </div>
+      {error && !data && <LoadError>تعذّر تحميل التسليمات. إذا كانت الخدمة جديدة فقد يلزم تحديث قاعدة البيانات رقم 0009.</LoadError>}
+      {!data && !error && <div className="skeleton h-64" />}
+      {data && !rows.length && <Empty ar="لا توجد تسليمات هنا" en="No endorsements here yet" />}
+      <ul className="grid gap-3 xl:grid-cols-2">
+        {rows.map((r, i) => (
+          <li key={r.id}>
+            <Rise i={i}>
+              <Handover r={r} />
+            </Rise>
+          </li>
+        ))}
+      </ul>
+    </Page>
   );
 }
 
-function Person({ name, no }: { name: string; no: string }) {
-  if (!name) return <span className="font-normal text-ink-3">—</span>;
+function Handover({ r }: { r: HandoverRecord }) {
+  const at = zoned(r.at);
+  const ok = r.status === "complete";
   return (
-    <span>
-      {name}
-      {no && <span className="num ml-1.5 text-[12px] font-normal text-ink-3">#{no}</span>}
-    </span>
+    <article className="glass p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-[15.5px] font-bold">
+          <bdi>{r.department_name}</bdi>
+        </p>
+        <span className={cx("tag shrink-0", ok ? "bg-green-soft text-green" : "bg-warn-soft text-warn")}>
+          {ok ? <Check className="h-4 w-4" strokeWidth={2.6} /> : <TriangleAlert className="h-4 w-4" />}
+          {ok ? "مكتمل" : "لم يكتمل"}
+        </span>
+      </div>
+      {/* Two petals pointing at each other: who handed over, and who received. */}
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_28px_minmax(0,1fr)] items-center gap-1">
+        <Person role="سلّم" name={r.out_name} no={r.out_no} shift={r.from} className="rounded-[24px] rounded-ee-[7px]" />
+        <ArrowLeft className="mx-auto h-5 w-5 text-sky" strokeWidth={2.2} aria-hidden />
+        <Person role="استلم" name={r.in_name} no={r.in_no} shift={r.to} className="rounded-[24px] rounded-es-[7px]" />
+      </div>
+      <p className="mt-3 text-[14.5px] text-ink-2">
+        {at.dayAr}{" "}
+        <span className="num">
+          {at.date} {at.clock}
+        </span>
+      </p>
+    </article>
+  );
+}
+
+function Person({ role, name, no, shift, className }: { role: string; name: string; no: string; shift: string; className: string }) {
+  return (
+    <div className={cx("min-h-[92px] bg-white/20 px-4 py-3 leading-snug", className)}>
+      <p className="text-[13.5px] text-ink-2">
+        {role} <span className="num font-bold text-sky">{shift}</span>
+      </p>
+      <p className="text-[15.5px] font-bold">
+        <bdi>{name || "—"}</bdi>
+      </p>
+      {no && <p className="num text-[13.5px] text-ink-2">{no}</p>}
+    </div>
   );
 }

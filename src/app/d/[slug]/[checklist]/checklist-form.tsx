@@ -1,931 +1,280 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, Camera, KeyRound, LoaderCircle, CalendarDays, Check, CheckCheck, CircleAlert, CircleCheck, Clock3, Lock, RotateCcw, Sun, UserRound, X } from "lucide-react";
+import { CheckCheck, Lock, PenLine, UserRound } from "lucide-react";
 import { AdminNotes } from "@/components/admin-notes";
-import { HospitalBadge } from "@/components/brand";
-import { HandoverLink } from "@/components/handover-link";
+import { Bi } from "@/components/bi";
 import { useNow } from "@/components/clock";
+import { Drop } from "@/components/drop";
 import { Icon } from "@/components/icon";
-import { EASE, Rise } from "@/components/motion";
+import { EASE } from "@/components/motion";
+import { BACK, PageMotion } from "@/components/page-motion";
 import { SignatureSheet } from "@/components/signature-sheet";
 import { hasStoredStaff, useStaff } from "@/components/staff";
-import { ShiftList } from "@/components/shift-chips";
-import { frequencyLabel, SHIFT_NAMES, type ShiftStatus } from "@/lib/shifts";
-import type { Checklist, Department, Field, FieldValue, ShiftCode, ShiftWindow } from "@/lib/types";
-import { cx, isOutOfRange, rangeLabel, shiftOf, zoned } from "@/lib/utils";
+import { StaffHeader } from "@/components/staff-header";
+import { SHIFT_NAMES } from "@/lib/shifts";
+import type { Field } from "@/lib/types";
+import { cx, shiftOf, zoned } from "@/lib/utils";
+import { CheckRow, CountCard, FieldInput, groupFields } from "./fields";
+import { LockScreen } from "./lock-screen";
+import { shiftBlock } from "./shift-rules";
+import { ShiftStrip } from "./shift-strip";
+import { Success } from "./success";
+import { useChecklist } from "./use-checklist";
 
-type ShiftInfo = { statuses: ShiftStatus[]; open: { code: ShiftCode; date: string } | null; next: ShiftWindow | null };
-type Data = { checklist: Checklist; department: Department; shift?: ShiftInfo | null };
-
+/**
+ * Next.js keeps a page in memory after it is left. Unsent answers should survive that;
+ * a sent form or an opened lock should not, so those start over on the next visit.
+ */
 export function ChecklistForm() {
+  const [visit, setVisit] = useState(0);
+  const spent = useRef(false);
+  useLayoutEffect(
+    () => () => {
+      if (!spent.current) return;
+      spent.current = false;
+      setVisit((n) => n + 1);
+    },
+    [],
+  );
+  const spend = useCallback(() => {
+    spent.current = true;
+  }, []);
+  return <Visit key={visit} onSpent={spend} />;
+}
+
+function Visit({ onSpent }: { onSpent: () => void }) {
   const { slug, checklist: id } = useParams<{ slug: string; checklist: string }>();
-  const router = useRouter();
   const { staff, ready, setStaff } = useStaff();
   const now = useNow(5_000);
-  const [data, setData] = useState<Data | null>(null);
-  const [missing, setMissing] = useState(false);
-  const [locked, setLocked] = useState<{ c: Pick<Checklist, "title_en" | "title_ar" | "icon" | "color">; accounts: boolean } | null>(null);
-  // Proof the employee entered their password for this visit. Kept in memory only: leaving the page locks it again.
-  const [unlock, setUnlock] = useState("");
-  const [values, setValues] = useState<Record<string, FieldValue>>({});
-  const [note, setNote] = useState("");
-  const [photos, setPhotos] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<Record<string, boolean>>({});
-  const [signing, setSigning] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [noteCheck, setNoteCheck] = useState(0);
-  const [serverError, setServerError] = useState("");
-  const [done, setDone] = useState<{ at: string; flagged: boolean } | null>(null);
-
-  const load = useCallback((token = "") => {
-    fetch(`/api/public/checklists/${id}`, { cache: "no-store", headers: token ? { "x-unlock": token } : undefined })
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (r.status === 403 && j.locked) {
-          setUnlock("");
-          setLocked({ c: j.checklist, accounts: !!j.accounts });
-          return;
-        }
-        setUnlock(token);
-        if (!r.ok) throw new Error();
-        setLocked(null);
-        setData(j);
-      })
-      .catch(() => setMissing(true));
-  }, [id]);
-  useEffect(() => load(), [load]);
+  const form = useChecklist({ id, slug, staff, signOut: () => setStaff(null) });
+  const { data, askToSignIn, done, unlocked } = form;
+  const back = `/d/${slug}`;
 
   useEffect(() => {
-    if (ready && !staff && !hasStoredStaff()) router.replace(`/d/${slug}?next=${encodeURIComponent(id)}`);
-  }, [ready, staff, router, slug, id]);
+    if (ready && !staff && !hasStoredStaff()) askToSignIn();
+  }, [ready, staff, askToSignIn]);
+  useEffect(() => {
+    if (done || unlocked) onSpent();
+  }, [done, unlocked, onSpent]);
 
-  const set = (k: string, v: FieldValue) => {
-    setValues((s) => ({ ...s, [k]: v }));
-    setErrors((e) => ({ ...e, [k]: false }));
-    if (v !== true)
-      setPhotos((p) => {
-        if (!(k in p)) return p;
-        const next = { ...p };
-        delete next[k];
-        return next;
-      });
-  };
-  const setPhoto = (k: string, png: string) => {
-    setPhotos((p) => ({ ...p, [k]: png }));
-    setErrors((e) => ({ ...e, [k]: false }));
-  };
-
-  const checks = data?.checklist.fields.filter((f) => f.type === "check") ?? [];
-  const checkedCount = checks.filter((f) => values[f.key] !== undefined && values[f.key] !== null).length;
-  function markAllOk() {
-    const next: Record<string, FieldValue> = {};
-    for (const f of checks) if (!f.photo && (values[f.key] === undefined || values[f.key] === null)) next[f.key] = true;
-    setValues((s) => ({ ...s, ...next }));
-    setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !(k in next))));
-  }
-
-  function review(e: React.FormEvent) {
-    e.preventDefault();
-    if (!data) return;
-    if (shiftBlock(data.shift ?? null, staff?.allowed_shifts ?? null)) return;
-    const bad: Record<string, boolean> = {};
-    for (const f of data.checklist.fields) {
-      if (f.type === "heading") continue;
-      const v = values[f.key];
-      if (f.required && (v === undefined || v === null || v === "")) bad[f.key] = true;
-      if (f.photo && v === true && !photos[f.key]) bad[f.key] = true;
-      if (f.type === "number" && v !== undefined && v !== null && v !== "" && Number.isNaN(Number(v))) bad[f.key] = true;
-    }
-    setErrors(bad);
-    setServerError("");
-    if (Object.keys(bad).length) {
-      document.getElementById(`f-${Object.keys(bad)[0]}`)?.focus();
-      return;
-    }
-    setSigning(true);
-  }
-
-  const closeSheet = useCallback(() => setSigning(false), []);
-
-  async function submit(signature: string) {
-    if (!data || !staff) return;
-    setBusy(true);
-    setServerError("");
-    try {
-      const r = await fetch("/api/submissions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          checklist_id: data.checklist.id,
-          employee_name: staff.name,
-          employee_no: staff.no,
-          values,
-          signature,
-          photos,
-          note,
-          unlock,
-        }),
-      });
-      const j = await r.json();
-      if (r.status === 401 && j.signin) {
-        setStaff(null);
-        router.replace(`/d/${slug}?next=${encodeURIComponent(id)}`);
-        return;
-      }
-      if (r.status === 403 && j.locked) {
-        setSigning(false);
-        setData(null);
-        load();
-        return;
-      }
-      if (!r.ok) {
-        // A note was sent while the form was open: show it, keep the answers.
-        if (j.unread) setNoteCheck((n) => n + 1);
-        // Shift rules (409 already checked, 403 not your shift, 422 outside time): refresh the shift card too.
-        if (j.duplicate || j.not_allowed || j.outside) load(unlock);
-        throw new Error(j.error_ar ? `${j.error} · ${j.error_ar}` : j.error || "Could not submit");
-      }
-      setSigning(false);
-      setDone({ at: j.submitted_at, flagged: j.flagged });
-    } catch (err) {
-      setServerError(err instanceof Error ? err.message : "Could not submit");
-      setSigning(false);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (missing)
-    return (
-      <main className="mx-auto grid w-full max-w-md flex-1 place-items-center px-4">
-        <div className="glass p-8 text-center">
-          <p className="text-lg font-semibold">This checklist isn’t available</p>
-          <Link href={`/d/${slug}`} className="btn btn-primary mt-5">
-            Back to checklists
-          </Link>
-        </div>
-      </main>
-    );
-
-  if (locked)
-    return (
-      <LockScreen
-        slug={slug}
-        id={id}
-        c={locked.c}
-        accounts={locked.accounts}
-        staffName={staff?.name}
-        onUnlocked={(token) => load(token)}
-        onSignIn={() => {
-          setStaff(null);
-          router.replace(`/d/${slug}?next=${encodeURIComponent(id)}`);
-        }}
-      />
-    );
-
-  const z = now ? zoned(now) : null;
   const c = data?.checklist;
-  const shift = data?.shift ?? null;
-  const block = shiftBlock(shift, staff?.allowed_shifts ?? null);
+  const title = c && (c.title_ar.trim() || c.title_en);
+  const block = shiftBlock(data?.shift, staff?.allowed_shifts);
+  const ticks = c?.fields.filter((f) => f.type === "check") ?? [];
+  const unticked = ticks.filter((f) => !f.photo && form.values[f.key] === undefined).length;
+  const props = (f: Field) => ({
+    f,
+    value: form.values[f.key],
+    error: form.errors[f.key],
+    photo: form.photos[f.key],
+    onChange: (v: Parameters<typeof form.answer>[1]) => form.answer(f.key, v),
+    onPhoto: (jpeg: string) => form.attach(f.key, jpeg),
+  });
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pt-[max(16px,env(safe-area-inset-top))] sm:px-6">
-      {staff && data && !done && <AdminNotes checklistId={id} slug={slug} refresh={noteCheck} />}
-      <header className="flex items-center gap-3 py-4">
-        <Link href={`/d/${slug}`} className="btn btn-ghost btn-sm btn-icon" aria-label="Back">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <p className="min-w-0 flex-1 truncate text-[14px] text-ink-3">{data?.department.name_en ?? ""}</p>
-        <HospitalBadge size={34} />
-      </header>
-
-      <Rise className="flex items-start gap-4 pb-6 pt-2">
-        <span
-          className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] text-white"
-          style={
-            c
-              ? {
-                  background: `linear-gradient(145deg, ${c.color}, color-mix(in oklab, ${c.color} 55%, #283a83))`,
-                  boxShadow: `0 14px 26px -14px ${c.color}, inset 0 1px 0 rgba(255,255,255,.35)`,
-                }
-              : { background: "rgba(255,255,255,.6)" }
-          }
-        >
-          {c && <Icon name={c.icon} className="h-8 w-8" />}
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-balance text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]">
-            {c?.title_en ?? <span className="inline-block h-8 w-72 max-w-full animate-pulse rounded-xl bg-white/[0.06]" />}
-          </h1>
-          {c?.title_ar && (
-            <p className="mt-1 text-[15px] text-ink-2" dir="rtl">
-              {c.title_ar}
-            </p>
-          )}
-        </div>
-      </Rise>
-
-      <form onSubmit={review} noValidate className="flex flex-col gap-4">
-        <Rise i={1} className="glass p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="eyebrow">Recorded automatically</p>
-            <span className="flex items-center gap-1 text-[12px] text-ink-3">
-              <Lock className="h-3 w-3" /> Auto
-            </span>
-          </div>
-          <div className="grid grid-cols-[1.3fr_1fr_1fr] gap-2 sm:gap-3">
-            <AutoCell icon={<CalendarDays className="h-4 w-4" />} label="Date" ar="التاريخ" value={z?.date} />
-            <AutoCell icon={<Sun className="h-4 w-4" />} label="Day" ar="اليوم" value={z ? <><span className="sm:hidden">{z.dayShort}</span><span className="hidden sm:inline">{z.day}</span></> : undefined} />
-            <AutoCell icon={<Clock3 className="h-4 w-4" />} label="Time" ar="الوقت" value={z?.time} live />
-          </div>
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-2.5 text-[14px]">
-            <UserRound className="h-4 w-4 text-ink-3" />
-            <span className="text-ink-3">Checked by</span>
-            <span className="truncate font-semibold">{staff?.name ?? "—"}</span>
-            {now && (!data?.shift || data.shift.open) && (
-              <span className="ml-auto shrink-0 rounded-full bg-white/[0.08] px-2 py-0.5 text-[12px] font-semibold text-ink-2">
-                Shift {data?.shift?.open?.code ?? shiftOf(now)}
+    <PageMotion>
+      <div className="mx-auto w-full max-w-2xl px-4 sm:px-6">
+        <StaffHeader back={back} title={title} />
+        {staff && data && !done && <AdminNotes checklistId={id} slug={slug} refresh={form.noteCheck} />}
+        {form.missing ? (
+          <NotAvailable back={back} />
+        ) : form.locked ? (
+          <LockScreen
+            id={id}
+            locked={form.locked}
+            staffName={staff?.name}
+            onUnlocked={form.load}
+            onSignIn={() => {
+              setStaff(null);
+              askToSignIn();
+            }}
+          />
+        ) : !c ? (
+          <main role="status" aria-label="جارٍ التحميل" className="grid gap-4 pt-2">
+            <div className="skeleton h-24" />
+            <div className="skeleton h-96" />
+          </main>
+        ) : (
+          <main>
+            <div className="flex items-start gap-4 pb-5 pt-2">
+              <span className="petal-shape glass grid h-16 w-16 shrink-0 place-items-center text-blue [--r:25px] [--tight:8px]">
+                <Icon name={c.icon} className="h-8 w-8" />
               </span>
-            )}
-          </div>
-        </Rise>
-
-        {shift && (
-          <Rise i={1} className="glass p-4 sm:p-5">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="eyebrow">Shifts · الشفتات</p>
-              <span className="text-[12px] text-ink-3">
-                {frequencyLabel(shift.statuses.length).en} · <span dir="rtl">{frequencyLabel(shift.statuses.length).ar}</span>
-              </span>
-            </div>
-            <ShiftList statuses={shift.statuses} />
-            {block && (
-              <div className="mt-3 rounded-xl bg-warn/12 px-3 py-2.5 text-[14px] text-warn" role="status">
-                <p className="font-semibold">{block.en}</p>
-                <p className="mt-0.5" dir="rtl">
-                  {block.ar}
-                </p>
-              </div>
-            )}
-          </Rise>
-        )}
-
-        <Rise i={2} className="glass flex flex-col gap-5 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="eyebrow">{checks.length ? "Items" : "Readings"}</p>
-            {checks.length >= 3 && (
-              <div className="flex items-center gap-2">
-                <span className="num text-[12px] text-ink-3">
-                  {checkedCount}/{checks.length}
-                </span>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={markAllOk} disabled={checkedCount === checks.length}>
-                  <CheckCheck className="h-4 w-4" /> Mark all OK
-                </button>
-              </div>
-            )}
-          </div>
-          {c && groupFields(c.fields).map((g) =>
-            g.checks ? (
-              <div key={g.checks[0].key} className="-mt-2 flex flex-col gap-1.5">
-                {g.checks.map((f) => (
-                  <CheckRow
-                    key={f.key}
-                    f={f}
-                    value={values[f.key]}
-                    error={errors[f.key]}
-                    photo={photos[f.key]}
-                    onChange={(v) => set(f.key, v)}
-                    onPhoto={(p) => setPhoto(f.key, p)}
-                  />
-                ))}
-              </div>
-            ) : g.field.type === "heading" ? (
-              <div key={g.field.key} className="-mb-2 mt-1 flex items-baseline justify-between gap-2 border-b border-ink/10 pb-1.5">
-                <p className="text-[14px] font-semibold text-sky">{g.field.label_en}</p>
-                {g.field.label_ar && (
-                  <p className="text-[13px] text-ink-3" dir="rtl">
-                    {g.field.label_ar}
+              <div className="min-w-0">
+                <h1 className="text-[clamp(22px,6vw,30px)] font-bold leading-[1.35] [text-wrap:balance]">{title}</h1>
+                {c.title_ar.trim() && (
+                  <p lang="en" className="en text-[15px] leading-snug text-ink-2">
+                    {c.title_en}
                   </p>
                 )}
               </div>
-            ) : (
-              <FieldInput
-                key={g.field.key}
-                f={g.field}
-                value={values[g.field.key]}
-                error={errors[g.field.key]}
-                photo={photos[g.field.key]}
-                onChange={(v) => set(g.field.key, v)}
-                onPhoto={(p) => setPhoto(g.field.key, p)}
-              />
-            ),
-          )}
-          {!c && <div className="h-24 animate-pulse rounded-xl bg-white/[0.06]" />}
-          <div>
-            <label htmlFor="note" className="label">
-              Note <span className="font-normal text-ink-3">(optional)</span>
-            </label>
-            <textarea
-              id="note"
-              rows={2}
-              className="field resize-none"
-              placeholder="Anything to report?"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-          {c?.range_note && <p className="text-[12px] leading-relaxed text-ink-3">{c.range_note}</p>}
-        </Rise>
+            </div>
 
-        <AnimatePresence>
-          {serverError && (
-            <motion.p
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger"
-              role="alert"
+            <form
+              noValidate
+              className="grid gap-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                form.review();
+              }}
             >
-              {serverError}
-            </motion.p>
-          )}
-        </AnimatePresence>
+              <Stamp name={staff?.name} now={now} shift={data.shift ? data.shift.open?.code : now ? shiftOf(now) : undefined} />
+              {data.shift && <ShiftStrip statuses={data.shift.statuses} block={block} />}
 
-        <Rise i={3} className="sticky bottom-[max(12px,env(safe-area-inset-bottom))] z-10">
-          <button className="btn btn-primary h-14 w-full text-[16px]" disabled={!c || !!block}>
-            {block ? <Lock className="h-4 w-4" /> : null}
-            {block ? block.short : "Submit & sign"}
-          </button>
-        </Rise>
-      </form>
+              <section aria-label="بنود القائمة" className="glass grid gap-5 p-4 sm:p-6">
+                {ticks.length >= 3 && (
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[15.5px] text-ink-2">
+                      <span className="num font-bold text-ink">{ticks.filter((f) => form.values[f.key] !== undefined).length}</span> من{" "}
+                      <span className="num font-bold text-ink">{ticks.length}</span>
+                    </p>
+                    <button type="button" className="btn btn-ghost btn-sm tap" onClick={form.markAllOk} disabled={!unticked}>
+                      <CheckCheck className="h-5 w-5 text-green" /> <Bi ar="الكل موجود" en="Mark all OK" />
+                    </button>
+                  </div>
+                )}
+                {groupFields(c.fields).map((g) => {
+                  if (g.kind === "checks")
+                    return (
+                      <ul key={g.fields[0].key} className="-my-2.5 divide-y divide-line">
+                        {g.fields.map((f) => (
+                          <CheckRow key={f.key} {...props(f)} />
+                        ))}
+                      </ul>
+                    );
+                  if (g.kind === "counts")
+                    return (
+                      <div key={g.fields[0].key} className="-mx-1 grid grid-cols-2 gap-2.5">
+                        {g.fields.map((f) => (
+                          <CountCard key={f.key} {...props(f)} />
+                        ))}
+                      </div>
+                    );
+                  const f = g.field;
+                  return f.type === "heading" ? (
+                    <h2 key={f.key} className="section-title flex flex-wrap items-baseline gap-x-2.5 border-b border-line pb-2 text-sky">
+                      {f.label_ar.trim() || f.label_en}
+                      {f.label_ar.trim() && (
+                        <span lang="en" className="en text-[14px]">
+                          {f.label_en}
+                        </span>
+                      )}
+                    </h2>
+                  ) : (
+                    <FieldInput key={f.key} {...props(f)} />
+                  );
+                })}
+                <div>
+                  <label htmlFor="note" className="label">
+                    <Bi ar="ملاحظة (اختياري)" en="Note" />
+                  </label>
+                  <textarea id="note" rows={2} dir="auto" className="field resize-none" value={form.note} onChange={(e) => form.setNote(e.target.value)} />
+                </div>
+                {c.range_note && (
+                  <p dir="auto" className="text-[14px] leading-relaxed text-ink-2">
+                    {c.range_note}
+                  </p>
+                )}
+              </section>
 
-      <SignatureSheet open={signing} busy={busy} name={staff?.name ?? ""} onClose={closeSheet} onConfirm={submit} />
-      <Success done={done} checklist={c} values={values} slug={slug} />
-    </main>
+              <SendBar remaining={form.remaining} progress={form.progress} failure={form.failure} block={block?.short} />
+            </form>
+          </main>
+        )}
+
+        <SignatureSheet open={form.signing} busy={form.busy} name={staff?.name ?? ""} onClose={form.closeSignature} onConfirm={form.submit} />
+        <AnimatePresence>{done && data && <Success {...done} checklist={data.checklist} department={data.department} values={form.values} />}</AnimatePresence>
+      </div>
+    </PageMotion>
   );
 }
 
-function AutoCell({ icon, label, ar, value, live }: { icon: React.ReactNode; label: string; ar: string; value?: React.ReactNode; live?: boolean }) {
+/** What the system records by itself: who, when and which shift. */
+function Stamp({ name, now, shift }: { name?: string; now: Date | null; shift?: keyof typeof SHIFT_NAMES }) {
+  const z = now ? zoned(now) : null;
   return (
-    <div className="min-w-0 rounded-xl bg-white/[0.06] px-2.5 py-2.5 sm:px-3">
-      <div className="flex items-center gap-1.5 text-ink-3">
-        {icon}
-        <span className="truncate text-[11px] font-medium">
-          {label}
-          <span className="hidden sm:inline"> · {ar}</span>
+    <div className="glass flex items-center gap-3 px-4 py-3">
+      <UserRound className="h-6 w-6 shrink-0 text-blue" strokeWidth={1.8} aria-hidden />
+      <p className="min-w-0 flex-1 leading-snug">
+        <bdi className="block truncate text-[16px] font-bold">{name ?? "…"}</bdi>
+        <span className="block text-[14px] text-ink-2">
+          {z ? (
+            <>
+              {z.dayAr} <span className="num">{z.date}</span>
+            </>
+          ) : (
+            "…"
+          )}
         </span>
-      </div>
-      <p className="mt-1 whitespace-nowrap text-[15px] font-semibold tabular-nums sm:text-[16px]">
-        {value ?? "—"}
-        {live && <span className="pulse-dot ml-2 align-middle" aria-hidden />}
+      </p>
+      <p className="shrink-0 text-end leading-tight">
+        <span className="num block text-[22px] font-bold">{z?.clock ?? "--:--"}</span>
+        {shift && <span className="block text-[14px] text-ink-2">شفت {SHIFT_NAMES[shift].ar}</span>}
       </p>
     </div>
   );
 }
 
-function groupFields(fields: Field[]) {
-  const out: ({ checks: Field[]; field?: undefined } | { field: Field; checks?: undefined })[] = [];
-  for (const f of fields) {
-    const last = out[out.length - 1];
-    if (f.type === "check") {
-      if (last?.checks) last.checks.push(f);
-      else out.push({ checks: [f] });
-    } else out.push({ field: f });
-  }
-  return out;
-}
-
-/** Hidden camera input. Phones open the rear camera directly. */
-function useCamera(onPhoto: (jpeg: string) => void) {
-  const ref = useRef<HTMLInputElement>(null);
-  const input = (
-    <input
-      ref={ref}
-      type="file"
-      accept="image/*"
-      capture="environment"
-      className="hidden"
-      onChange={async (e) => {
-        const file = e.target.files?.[0];
-        e.target.value = "";
-        if (file) onPhoto(await compress(file));
-      }}
-    />
-  );
-  return { open: () => ref.current?.click(), input };
-}
-
-async function compress(file: File) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    img.src = url;
-    await img.decode();
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * scale);
-    c.height = Math.round(img.naturalHeight * scale);
-    c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-    let q = 0.75;
-    let out = c.toDataURL("image/jpeg", q);
-    while (out.length > 850_000 && q > 0.3) out = c.toDataURL("image/jpeg", (q -= 0.15));
-    return out;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function PhotoPreview({ src, onRetake }: { src?: string; onRetake: () => void }) {
+/** Stays under the thumb: how much is left, and the way to sign and send. */
+function SendBar({ remaining, progress, failure, block }: { remaining: Field[]; progress: number; failure: string; block?: string }) {
+  const left = remaining.length;
   return (
-    <AnimatePresence initial={false}>
-      {src && (
-        <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={{ opacity: 0, height: 0 }}
-          transition={{ duration: 0.3, ease: EASE }}
-          className="overflow-hidden"
-        >
-          <div className="mt-2 flex items-center gap-3 rounded-xl bg-white/[0.06] p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="Attached photo" className="h-16 w-16 rounded-lg object-cover" />
-            <span className="flex-1 text-[13px] text-green">Photo attached</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onRetake}>
-              <RotateCcw className="h-3.5 w-3.5" /> Retake
-            </button>
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function CheckRow({
-  f,
-  value,
-  error,
-  photo,
-  onChange,
-  onPhoto,
-}: {
-  f: Field;
-  value: FieldValue | undefined;
-  error?: boolean;
-  photo?: string;
-  onChange: (v: FieldValue) => void;
-  onPhoto: (p: string) => void;
-}) {
-  const cam = useCamera(onPhoto);
-  const needPhoto = f.photo && value === true && !photo;
-  return (
-    <div id={`f-${f.key}`} tabIndex={-1} className={cx("rounded-xl border px-3 py-2", error ? "border-danger/50 bg-danger/[0.06]" : "border-transparent bg-white/[0.05]")}>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-[14px] font-medium leading-snug">
-            {f.label_en}
-            {f.photo && <Camera className="ml-1.5 inline h-3.5 w-3.5 text-ink-3" aria-label="Photo needed" />}
-          </p>
-          {(f.label_ar || f.qty) && (
-            <p className="mt-0.5 text-[12px] text-ink-3">
-              {f.qty && <span className="num">Qty {f.qty}</span>}
-              {f.qty && f.label_ar && " · "}
-              {f.label_ar}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-1.5" role="radiogroup" aria-label={f.label_en}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={value === true}
-            aria-label="OK"
-            onClick={() => {
-              onChange(true);
-              if (f.photo && !photo) cam.open();
-            }}
-            className={cx("grid h-10 w-11 place-items-center rounded-xl border transition-colors", value === true ? "border-green/40 bg-green/15 text-green" : "border-ink/10 bg-white/[0.04] text-ink-3")}
+    <div className="glass glass-live sticky bottom-(--safe-b) z-20 p-2.5 [--r:34px] [--tight:10px]">
+      <AnimatePresence initial={false}>
+        {failure && (
+          <motion.p
+            role="alert"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE }}
+            className="px-3 pb-2.5 pt-1 text-[14.5px] font-semibold leading-snug text-danger"
           >
-            {f.photo ? <Camera className="h-5 w-5" strokeWidth={2.2} /> : <Check className="h-5 w-5" strokeWidth={2.6} />}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={value === false}
-            aria-label="Missing"
-            onClick={() => onChange(false)}
-            className={cx("grid h-10 w-11 place-items-center rounded-xl border transition-colors", value === false ? "border-danger/40 bg-danger/12 text-danger" : "border-ink/10 bg-white/[0.04] text-ink-3")}
-          >
-            <X className="h-5 w-5" strokeWidth={2.6} />
-          </button>
-        </div>
-      </div>
-      {cam.input}
-      {needPhoto && (
-        <button type="button" className="btn btn-primary btn-sm mt-2 w-full" onClick={cam.open}>
-          <Camera className="h-4 w-4" /> Take photo
-        </button>
-      )}
-      <PhotoPreview src={photo} onRetake={cam.open} />
-    </div>
-  );
-}
-
-function FieldInput({
-  f,
-  value,
-  error,
-  photo,
-  onChange,
-  onPhoto,
-}: {
-  f: Field;
-  value: FieldValue | undefined;
-  error?: boolean;
-  photo?: string;
-  onChange: (v: FieldValue) => void;
-  onPhoto: (p: string) => void;
-}) {
-  const cam = useCamera(onPhoto);
-  const id = `f-${f.key}`;
-  const out = isOutOfRange(f, value ?? null);
-  const has = value !== undefined && value !== null && value !== "";
-  const range = rangeLabel(f);
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="label">
-          {f.label_en}
-          {f.label_ar && <span className="font-normal text-ink-3"> · {f.label_ar}</span>}
-          {f.required && <span className="text-danger"> *</span>}
-        </label>
-        {range && <span className="num text-[12px] text-ink-3">Normal {range}</span>}
-      </div>
-
-      {f.type === "number" && (
-        <div className="relative">
-          <input
-            id={id}
-            className={cx("field num pr-14 text-[20px] font-semibold", error && "border-danger/60")}
-            inputMode="decimal"
-            step="any"
-            type="number"
-            placeholder="0.0"
-            value={(value as string | number | undefined) ?? ""}
-            onChange={(e) => onChange(e.target.value === "" ? "" : e.target.value)}
-            aria-invalid={error || undefined}
-          />
-          {f.unit && <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[15px] text-ink-3">{f.unit}</span>}
-        </div>
-      )}
-      {f.type === "text" && (
-        <input id={id} className={cx("field", error && "border-danger/60")} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />
-      )}
-      {f.type === "select" && (
-        <select id={id} className={cx("field", error && "border-danger/60")} value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)}>
-          <option value="">Select…</option>
-          {f.options?.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
-      )}
-      {f.type === "yesno" && (
-        <div id={id} tabIndex={-1} className="grid grid-cols-2 gap-2" role="radiogroup">
-          {[
-            { v: true, l: "Yes · نعم" },
-            { v: false, l: "No · لا" },
-          ].map((o) => (
-            <button
-              type="button"
-              key={String(o.v)}
-              role="radio"
-              aria-checked={value === o.v}
-              onClick={() => {
-                onChange(o.v);
-                if (o.v && f.photo && !photo) cam.open();
-              }}
-              className={cx(
-                "btn h-[52px] border",
-                value === o.v
-                  ? o.v
-                    ? "border-green/40 bg-green/12 text-green"
-                    : "border-danger/40 bg-danger/10 text-danger"
-                  : "border-ink/10 bg-white/[0.06] text-ink-2",
-              )}
-            >
-              {o.l}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {f.photo && (
-        <>
-          {cam.input}
-          {value === true && !photo && (
-            <button type="button" className="btn btn-primary btn-sm mt-2 w-full" onClick={cam.open}>
-              <Camera className="h-4 w-4" /> Take photo
-            </button>
-          )}
-          <PhotoPreview src={photo} onRetake={cam.open} />
-        </>
-      )}
-      <AnimatePresence initial={false} mode="wait">
-        {error ? (
-          <Msg key="err" tone="danger" text={f.photo && value === true && !photo ? "Please take a photo" : `${f.label_en} is required`} />
-        ) : f.type === "number" && has && range ? (
-          out ? (
-            <Msg key="out" tone="warn" text={`Outside the normal range (${range}). It will be flagged for review.`} />
-          ) : (
-            <Msg key="ok" tone="ok" text="Within normal range" />
-          )
-        ) : null}
+            {failure}
+          </motion.p>
+        )}
       </AnimatePresence>
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 ps-2">
+          <Drop value={progress} size={26} />
+          <p className="min-w-0 text-[14.5px] font-semibold leading-tight" aria-live="polite">
+            {left === 0 ? (
+              "جاهزة للتوقيع"
+            ) : left === 1 ? (
+              <span className="line-clamp-2">
+                باقي <bdi>{remaining[0].label_ar.trim() || remaining[0].label_en}</bdi>
+              </span>
+            ) : (
+              <>
+                باقي <span className="num text-[17px] font-bold text-sky">{left}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <button className={cx("btn tap min-h-[54px] px-5", block ? "btn-ghost" : "btn-primary")} disabled={!!block}>
+          {block ? <Lock className="h-5 w-5" /> : <PenLine className="h-5 w-5" />}
+          {block ?? <Bi ar="وقّع وأرسل" en="Sign & submit" />}
+        </button>
+      </div>
     </div>
   );
 }
 
-function Msg({ tone, text }: { tone: "ok" | "warn" | "danger"; text: string }) {
-  const Ico = tone === "ok" ? CircleCheck : CircleAlert;
+function NotAvailable({ back }: { back: string }) {
   return (
-    <motion.p
-      initial={{ opacity: 0, height: 0, y: -4 }}
-      animate={{ opacity: 1, height: "auto", y: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.3, ease: EASE }}
-      className={cx(
-        "flex items-center gap-1.5 overflow-hidden pt-2 text-[13px] font-medium",
-        tone === "ok" && "text-green",
-        tone === "warn" && "text-warn",
-        tone === "danger" && "text-danger",
-      )}
-    >
-      <Ico className="h-3.5 w-3.5 shrink-0" /> {text}
-    </motion.p>
-  );
-}
-
-function Success({
-  done,
-  checklist,
-  values,
-  slug,
-}: {
-  done: { at: string; flagged: boolean } | null;
-  checklist?: Checklist;
-  values: Record<string, FieldValue>;
-  slug: string;
-}) {
-  const z = done ? zoned(done.at) : null;
-  return (
-    <AnimatePresence>
-      {done && checklist && (
-        <motion.div
-          className="fixed inset-0 z-50 grid place-items-center bg-[rgba(4,24,32,.75)] p-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4 }}
-          role="status"
-          aria-live="polite"
-        >
-          <motion.div
-            className="glass-strong w-full max-w-sm p-7 text-center"
-            initial={{ scale: 0.92, y: 20, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            transition={{ duration: 0.7, ease: EASE, delay: 0.05 }}
-          >
-            <div className="relative mx-auto h-24 w-24">
-              <motion.span
-                className="absolute inset-0 rounded-full bg-green/15"
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={{ scale: [0.4, 1.35, 1], opacity: [0, 0.8, 1] }}
-                transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
-              />
-              <svg viewBox="0 0 96 96" className="relative h-24 w-24" aria-hidden>
-                <motion.circle
-                  cx="48"
-                  cy="48"
-                  r="34"
-                  fill="none"
-                  stroke="var(--green)"
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                  initial={{ pathLength: 0, rotate: -90 }}
-                  animate={{ pathLength: 1 }}
-                  style={{ originX: "50%", originY: "50%" }}
-                  transition={{ duration: 0.7, ease: EASE, delay: 0.2 }}
-                />
-                <motion.path
-                  d="M33 49.5 L43.5 60 L64 38"
-                  fill="none"
-                  stroke="var(--green)"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.45, ease: EASE, delay: 0.75 }}
-                />
-              </svg>
-            </div>
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.9 }}>
-              <h2 className="mt-5 text-[26px] font-semibold tracking-tight">Successfully checked</h2>
-              <p className="mt-1 text-[18px] font-medium text-ink-2" dir="rtl">
-                تم التحقق بنجاح
-              </p>
-              <p className="num mt-4 text-[13px] text-ink-3">
-                {z?.day} · {z?.date} · {z?.time}
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <CheckSummary checklist={checklist} values={values} />
-                {checklist.fields
-                  .filter((f) => f.type !== "check" && f.type !== "heading" && values[f.key] !== undefined && values[f.key] !== null && values[f.key] !== "")
-                  .map((f) => (
-                    <span
-                      key={f.key}
-                      className={cx(
-                        "num rounded-full px-3 py-1 text-[13px] font-semibold",
-                        isOutOfRange(f, values[f.key]) ? "bg-warn/15 text-warn" : "bg-white/[0.06] text-ink",
-                      )}
-                    >
-                      {f.label_en}: {f.type === "yesno" ? (values[f.key] ? "Yes" : "No") : `${values[f.key]}${f.unit ?? ""}`}
-                    </span>
-                  ))}
-              </div>
-              {done.flagged && (
-                <p className="mt-4 rounded-xl bg-warn/12 px-3 py-2 text-[13px] text-warn">
-                  A reading was outside the normal range or an item is missing. Please inform the charge nurse.
-                </p>
-              )}
-              <Link href={`/d/${slug}`} className="btn btn-primary mt-6 w-full">
-                Back to checklists
-              </Link>
-              <HandoverLink slug={slug} compact className="mt-2" />
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function CheckSummary({ checklist, values }: { checklist: Checklist; values: Record<string, FieldValue> }) {
-  const checks = checklist.fields.filter((f) => f.type === "check");
-  if (!checks.length) return null;
-  const missing = checks.filter((f) => values[f.key] === false);
-  return (
-    <>
-      <span className="num rounded-full bg-green/12 px-3 py-1 text-[13px] font-semibold text-green">
-        {checks.length - missing.length}/{checks.length} OK
-      </span>
-      {missing.map((f) => (
-        <span key={f.key} className="rounded-full bg-warn/15 px-3 py-1 text-[13px] font-semibold text-warn">
-          Missing: {f.label_en}
-        </span>
-      ))}
-    </>
-  );
-}
-
-function LockScreen({
-  slug,
-  id,
-  c,
-  accounts,
-  staffName,
-  onUnlocked,
-  onSignIn,
-}: {
-  slug: string;
-  id: string;
-  c: Pick<Checklist, "title_en" | "title_ar" | "icon" | "color">;
-  accounts: boolean;
-  staffName?: string;
-  onUnlocked: (token: string) => void;
-  onSignIn: () => void;
-}) {
-  const [password, setPassword] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!password) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const r = await fetch(`/api/public/checklists/${id}/unlock`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const j = await r.json().catch(() => ({}));
-      if (r.status === 401 && j.signin) return onSignIn();
-      if (!r.ok) throw new Error(j.error || "Wrong password");
-      onUnlocked(j.token);
-    } catch (x) {
-      setErr((x as Error).message);
-      setPassword("");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <main className="mx-auto w-full max-w-md px-4 pt-[max(16px,env(safe-area-inset-top))]">
-      <header className="flex items-center gap-3 py-4">
-        <Link href={`/d/${slug}`} className="btn btn-ghost btn-sm btn-icon" aria-label="Back">
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-      </header>
-      <Rise className="glass-strong mt-6 p-6 text-center">
-        <span
-          className="mx-auto grid h-16 w-16 place-items-center rounded-[20px] text-white"
-          style={{ background: `linear-gradient(145deg, ${c.color}, color-mix(in oklab, ${c.color} 55%, #283a83))` }}
-        >
-          <Icon name={c.icon} className="h-8 w-8" />
-        </span>
-        <h1 className="mt-4 text-balance text-[20px] font-semibold leading-tight">{c.title_en}</h1>
-        {c.title_ar && (
-          <p className="mt-1 text-[14px] text-ink-2" dir="rtl">
-            {c.title_ar}
-          </p>
-        )}
-        {accounts ? (
-          <>
-            <p className="mt-5 flex items-center justify-center gap-2 text-[14px] text-ink-2">
-              <Lock className="h-4 w-4 shrink-0" /> Locked · enter your password
-            </p>
-            <p className="mt-1 text-[13px] text-ink-3" dir="rtl">
-              قائمة مقفلة · أدخل كلمة مرورك
-            </p>
-            {staffName && (
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-[14px]">
-                <UserRound className="h-4 w-4 text-ink-3" /> <span className="font-semibold">{staffName}</span>
-              </p>
-            )}
-            <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
-              <input
-                className="field text-center text-[18px]"
-                type="password"
-                autoComplete="current-password"
-                autoFocus
-                aria-label="Your password"
-                placeholder="Password · كلمة المرور"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              {err && (
-                <p className="text-[13px] text-danger" role="alert">
-                  {err}
-                </p>
-              )}
-              <button className="btn btn-primary h-[52px]" disabled={busy || !password}>
-                {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} Open checklist
-              </button>
-              <button type="button" className="text-[13px] text-ink-3 underline-offset-2 hover:underline" onClick={onSignIn}>
-                Not {staffName ?? "you"}? Sign in with your account
-              </button>
-            </form>
-          </>
-        ) : (
-          <div className="mt-5 rounded-xl bg-warn/12 p-4 text-[14px] text-warn">
-            <p className="flex items-center justify-center gap-2 font-semibold">
-              <Lock className="h-4 w-4" /> This checklist needs a staff account
-            </p>
-            <p className="mt-1">Ask the admin to create your account, then sign in.</p>
-            <p className="mt-2" dir="rtl">
-              هذه القائمة تحتاج حساب موظف. اطلب من الأدمن إنشاء حسابك ثم سجّل الدخول.
-            </p>
-          </div>
-        )}
-      </Rise>
+    <main className="glass mx-auto mt-10 max-w-md p-7">
+      <h1 className="text-[22px] font-bold">هذه القائمة غير متاحة</h1>
+      <p lang="en" className="en text-ink-2">
+        This checklist isn’t available
+      </p>
+      <p className="mt-3 text-ink-2">قد تكون الإدارة أوقفتها، أو انقطع الاتصال.</p>
+      <Link href={back} transitionTypes={BACK} className="btn btn-primary tap mt-5 w-full">
+        العودة للقوائم
+      </Link>
     </main>
   );
-}
-
-/** Why this checklist can't be submitted right now (shift rules), or null. The server checks the same rules again. */
-function shiftBlock(shift: ShiftInfo | null, allowed: ShiftCode[] | null) {
-  if (!shift) return null;
-  if (!shift.open) {
-    const nx = shift.next;
-    return {
-      short: "Outside check time",
-      en: nx ? `Outside check time. Next check: ${SHIFT_NAMES[nx.code].en} at ${nx.start}.` : "Outside check time.",
-      ar: nx ? `خارج وقت التشييك. الموعد التالي: ${SHIFT_NAMES[nx.code].ar} الساعة ${nx.start}` : "خارج وقت التشييك",
-    };
-  }
-  const cur = shift.statuses.find((x) => x.code === shift.open!.code);
-  if (cur?.state === "done") {
-    const t = cur.at ? zoned(cur.at).time : "";
-    return {
-      short: "Already checked this shift",
-      en: `Checked by ${cur.by ?? "—"} at ${t}.`,
-      ar: `تم التشييك بواسطة ${cur.by ?? "—"} الساعة ${t}`,
-    };
-  }
-  if (allowed && !allowed.includes(shift.open.code))
-    return { short: "Shift not allowed", en: "This shift is not allowed for your account.", ar: "هذا الشفت غير مسموح لحسابك" };
-  return null;
 }

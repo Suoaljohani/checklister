@@ -2,72 +2,93 @@
 
 import { useState } from "react";
 import { CheckCheck, Clock3, Send, Trash2 } from "lucide-react";
+import { Bi } from "@/components/bi";
 import { Modal } from "@/components/modal";
 import type { CheckNote, Submission } from "@/lib/types";
-import { zoned } from "@/lib/utils";
-import { useToast } from "../admin-shell";
+import { cx, zoned } from "@/lib/utils";
+import { useFeedback } from "../feedback";
+import { Field, IconButton } from "../ui";
 import { api } from "../use-data";
 
 /** Write a note to the employee who made a record, and see whether they have read it. */
 export function NoteDialog({ sub, title, notes, onClose, onChange }: { sub: Submission; title: string; notes: CheckNote[]; onClose: () => void; onChange: () => void }) {
-  const toast = useToast();
+  const { ok } = useFeedback();
   const [text, setText] = useState("");
-  const [err, setErr] = useState("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function run(fn: () => Promise<unknown>, ok: string) {
+  async function run(change: () => Promise<unknown>, done: [ar: string, en: string]) {
     setBusy(true);
-    setErr("");
+    setError("");
     try {
-      await fn();
-      setText("");
-      toast(ok);
+      await change();
+      ok(...done);
       onChange();
+      return true;
     } catch (e) {
-      setErr((e as Error).message);
+      setError((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
+  const send = async () => {
+    if (await run(() => api("/api/admin/notes", "POST", { submission_id: sub.id, text }), ["أُرسلت الملاحظة", "Note sent"])) setText("");
+  };
+  const remove = (id: string) => run(() => api(`/api/admin/notes?id=${encodeURIComponent(id)}`, "DELETE"), ["حُذفت الملاحظة", "Note deleted"]);
+
   return (
-    <Modal open onClose={onClose} title="ملاحظة للموظف · Note to employee">
+    <Modal open onClose={onClose} title={<Bi ar="ملاحظة للموظف" en="Note to employee" />}>
       <div className="flex flex-col gap-4">
-        <p className="text-[14px] text-ink-2">
-          <b>{sub.employee_name}</b> · {title} · <span className="num">{zoned(sub.submitted_at).date}</span>
+        <p className="leading-snug">
+          <bdi className="block text-[16px] font-bold">{sub.employee_name}</bdi>
+          <span className="text-[14px] text-ink-2">
+            <bdi>{title}</bdi>، <span className="num">{zoned(sub.submitted_at).date}</span>
+          </span>
         </p>
         {notes.map((n) => (
-          <div key={n.id} className="flex items-start gap-3 rounded-2xl bg-white/[0.06] p-3">
-            <div className="min-w-0 flex-1">
-              <p dir="auto" className="whitespace-pre-wrap break-words text-[14px]">
-                {n.text}
-              </p>
-              <p className={`mt-1.5 flex items-center gap-1.5 text-[12px] ${n.read_at ? "text-green" : "text-warn"}`}>
-                {n.read_at ? <CheckCheck className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
-                {n.read_at ? `تم الاطلاع · Read ${zoned(n.read_at).date} ${zoned(n.read_at).time}` : "لم يطّلع بعد · Not read yet"}
-              </p>
-            </div>
-            {!n.read_at && (
-              <button className="btn btn-danger btn-sm btn-icon" disabled={busy} onClick={() => run(() => api(`/api/admin/notes?id=${encodeURIComponent(n.id)}`, "DELETE"), "Note deleted")} aria-label="Delete note">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <NoteCard key={n.id} note={n} busy={busy} onRemove={() => remove(n.id)} />
         ))}
-        <div>
-          <label htmlFor="admin-note" className="label">
-            الملاحظة · Note
-          </label>
+        <Field ar="الملاحظة" en="Note" hint="تظهر للموظف عند فتحه هذه القائمة المرة القادمة، ولا يكمل التشييك إلا بعد الضغط على «تم الاطلاع».">
           <textarea id="admin-note" dir="auto" rows={3} maxLength={1000} className="field" value={text} onChange={(e) => setText(e.target.value)} />
-          <p className="mt-1.5 text-[12px] text-ink-3" dir="rtl">
-            تظهر للموظف عند فتحه هذه القائمة المرة القادمة، ولا يكمل التشييك إلا بعد الضغط على «تم الاطلاع».
+        </Field>
+        {error && (
+          <p role="alert" className="text-[14.5px] font-semibold text-danger">
+            {error}
           </p>
-        </div>
-        {err && <p className="text-[13px] text-danger">{err}</p>}
-        <button className="btn btn-primary" disabled={busy || !text.trim()} onClick={() => run(() => api("/api/admin/notes", "POST", { submission_id: sub.id, text }), "Note sent · أُرسلت الملاحظة")}>
-          <Send className="h-4 w-4" /> إرسال · Send
+        )}
+        <button className="btn btn-primary tap" disabled={busy || !text.trim()} onClick={send}>
+          <Send className="h-[18px] w-[18px] -scale-x-100" /> <Bi ar="إرسال" en="Send" />
         </button>
       </div>
     </Modal>
+  );
+}
+
+function NoteCard({ note, busy, onRemove }: { note: CheckNote; busy: boolean; onRemove: () => void }) {
+  const read = note.read_at ? zoned(note.read_at) : null;
+  return (
+    <div className="cell flex items-start gap-3 p-4">
+      <div className="min-w-0 flex-1">
+        <p dir="auto" className="whitespace-pre-wrap break-words text-[15.5px]">
+          {note.text}
+        </p>
+        <p className={cx("mt-1.5 flex items-center gap-1.5 text-[14px] font-semibold", read ? "text-green" : "text-warn")}>
+          {read ? <CheckCheck className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}
+          {read ? (
+            <>
+              تم الاطلاع{" "}
+              <span className="num">
+                {read.date.slice(0, 5)} {read.clock}
+              </span>
+            </>
+          ) : (
+            <Bi ar="لم يطّلع بعد" en="Not read yet" />
+          )}
+        </p>
+      </div>
+      {!read && <IconButton label="حذف الملاحظة" icon={Trash2} danger disabled={busy} onClick={onRemove} />}
+    </div>
   );
 }

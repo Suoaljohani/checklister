@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
+import { errorText } from "@/lib/messages";
+import { TZ } from "@/lib/utils";
 
 export type Staff = { name: string; no: string; allowed_shifts?: ("M" | "A" | "N")[] | null };
 export type StaffMode = "open" | "accounts";
@@ -31,10 +33,13 @@ export function hasStoredStaff() {
  * open: no staff accounts exist, staff type their name.
  * accounts: staff sign in with employee number + password; the server session is the source of truth.
  */
+/** What the last page of this visit knew, so the next one opens complete. Every page still asks the server. */
+let known: { mode: StaffMode; staff: Staff | null } | null = null;
+
 export function useStaff() {
-  const [staff, setStaffState] = useState<Staff | null>(null);
-  const [mode, setMode] = useState<StaffMode>("open");
-  const [ready, setReady] = useState(false);
+  const [staff, setStaffState] = useState(known?.staff ?? null);
+  const [mode, setMode] = useState<StaffMode>(known?.mode ?? "open");
+  const [ready, setReady] = useState(known !== null);
   useEffect(() => {
     let local: Staff | null = null;
     try {
@@ -46,6 +51,7 @@ export function useStaff() {
       .then((j: { mode: StaffMode; staff: Staff | null }) => {
         setMode(j.mode);
         const s = j.mode === "accounts" ? j.staff : local;
+        known = { mode: j.mode, staff: s };
         setStaffState(s);
         persist(s);
       })
@@ -53,8 +59,10 @@ export function useStaff() {
       .finally(() => setReady(true));
   }, []);
   const setStaff = (s: Staff | null) => {
-    setStaffState(s);
+    if (known) known = { ...known, staff: s };
     persist(s);
+    // A transition, so signing in and out can animate the page (see ViewTransition in department-view).
+    startTransition(() => setStaffState(s));
   };
   async function signIn(employee_no: string, password: string) {
     const r = await fetch("/api/staff/login", {
@@ -63,7 +71,7 @@ export function useStaff() {
       body: JSON.stringify({ employee_no, password }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || "Could not sign in");
+    if (!r.ok) throw new Error(errorText(j.error, "تعذّر الدخول، حاول مرة أخرى"));
     setStaff({ name: j.name, no: j.no, allowed_shifts: j.allowed_shifts ?? null });
   }
   async function signOut() {
@@ -74,8 +82,25 @@ export function useStaff() {
 }
 
 export function greeting(d: Date) {
-  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "numeric", hour12: false }).format(d));
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "numeric", hourCycle: "h23" }).format(d));
+  return h >= 4 && h < 12 ? { ar: "صباح الخير", en: "Good morning" } : { ar: "مساء الخير", en: h >= 12 && h < 17 ? "Good afternoon" : "Good evening" };
+}
+
+/* The department this phone was last used in. */
+const DEPT_KEY = "chk_last_dept";
+
+export function getLastDept() {
+  try {
+    return localStorage.getItem(DEPT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setLastDept(slug: string) {
+  try {
+    localStorage.setItem(DEPT_KEY, slug);
+  } catch {}
 }
 
 /* Saved signature: kept only on this phone, tied to the staff name it was drawn for. */

@@ -1,11 +1,10 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, Eraser, LoaderCircle, PenLine, X } from "lucide-react";
+import { Check, Eraser, LoaderCircle, PenLine } from "lucide-react";
 import type SignaturePadType from "signature_pad";
-import { EASE } from "./motion";
+import { Bi } from "./bi";
+import { Modal } from "./modal";
 import { getSavedSignature, saveSignature } from "./staff";
 
 export function SignatureSheet({
@@ -39,18 +38,6 @@ export function SignatureSheet({
       setRemember(true);
     }
   }
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [open, busy, onClose]);
 
   useEffect(() => {
     if (!open || mode !== "draw") return;
@@ -107,104 +94,73 @@ export function SignatureSheet({
   const ready = mode === "saved" ? !!saved : !empty;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.2 } }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sig-title"
-        >
-          <motion.div
-            className="absolute inset-0 bg-black/60"
-            onClick={() => !busy && onClose()}
-            aria-hidden
-          />
-          <motion.div
-            className="glass-strong relative w-full max-w-xl rounded-b-none p-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:rounded-b-[22px] sm:p-6"
-            initial={{ y: 60, opacity: 0, scale: 0.98 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 40, opacity: 0, transition: { duration: 0.2, ease: [0.4, 0, 1, 1] } }}
-            transition={{ duration: 0.55, ease: EASE }}
-          >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ink/15 sm:hidden" aria-hidden />
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="eyebrow">Final step · التوقيع</p>
-                <h2 id="sig-title" className="mt-1 text-[22px] font-semibold tracking-tight">
-                  {mode === "saved" ? "Use your saved signature" : "Sign with your finger"}
-                </h2>
-                <p className="mt-1 text-[14px] text-ink-2">
-                  Signing confirms the readings were checked by <span className="font-semibold text-ink">{name}</span>.
-                </p>
-              </div>
-              <button className="btn btn-ghost btn-sm btn-icon shrink-0" onClick={onClose} disabled={busy} aria-label="Close">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+    <Modal
+      open={open}
+      onClose={() => !busy && onClose()}
+      title={
+        <>
+          {mode === "saved" ? "وقّع بتوقيعك المحفوظ" : "وقّع بإصبعك"}
+          <span lang="en" className="en block text-[14px] text-ink-2">
+            {mode === "saved" ? "Use your saved signature" : "Sign with your finger"}
+          </span>
+        </>
+      }
+    >
+      <p className="text-[15px] text-ink-2">
+        توقيعك يؤكد أن <bdi className="font-bold text-ink">{name}</bdi> هو من تحقق من البنود.
+      </p>
 
-            {mode === "saved" && saved ? (
-              <div className="relative mt-5 flex h-[220px] items-center justify-center overflow-hidden rounded-2xl border border-ink/10 bg-[#f4fbfc] p-6 shadow-[inset_0_2px_10px_rgba(0,30,40,.25)] sm:h-[240px]">
-                <img src={saved} alt={`Saved signature of ${name}`} className="max-h-full max-w-full object-contain" />
-                <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-green/15 px-2 py-1 text-[11px] font-semibold text-green">
-                  <Check className="h-3 w-3" strokeWidth={3} /> Saved on this phone
-                </span>
-              </div>
-            ) : (
-              <div className="relative mt-5 overflow-hidden rounded-2xl border border-ink/10 bg-[#f4fbfc] shadow-[inset_0_2px_10px_rgba(0,30,40,.25)]">
-                <canvas ref={canvasRef} className="block h-[220px] w-full touch-none sm:h-[240px]" />
-                <div className="pointer-events-none absolute inset-x-6 bottom-12 border-b border-dashed border-ink/20" aria-hidden />
-                <AnimatePresence>
-                  {empty && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-ink-3"
-                    >
-                      <PenLine className="h-6 w-6" strokeWidth={1.4} />
-                      <span className="text-[14px]">Sign here</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
+      <div className="petal-shape relative mt-4 h-[220px] overflow-hidden bg-white/70 shadow-[inset_0_0_0_1px_rgba(11,74,124,.3),inset_0_8px_18px_-12px_rgba(15,76,124,.45)] [--r:28px]">
+        {mode === "saved" && saved ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a data URL from this phone */}
+            <img src={saved} alt="توقيعك المحفوظ" className="absolute inset-0 m-auto max-h-[70%] max-w-[80%] object-contain" />
+            <span className="tag absolute end-3 top-3 bg-green-soft text-green">
+              <Check className="h-3.5 w-3.5" strokeWidth={3} /> محفوظ على جوالك
+            </span>
+          </>
+        ) : (
+          <>
+            <canvas ref={canvasRef} className="block h-full w-full touch-none" />
+            <div className="pointer-events-none absolute inset-x-8 bottom-12 border-b-2 border-dashed border-ink/20" aria-hidden />
+            <p
+              className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[14px] text-ink-3 transition-opacity duration-150"
+              style={{ opacity: empty ? 1 : 0 }}
+            >
+              وقّع هنا <span lang="en">Sign here</span>
+            </p>
+          </>
+        )}
+      </div>
 
-            {mode === "draw" && (
-              <label className="mt-4 flex items-center gap-2 text-[14px] text-ink-2">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-[#1691d0]"
-                  checked={remember}
-                  onChange={(e) => setRemember(e.target.checked)}
-                  disabled={busy}
-                />
-                Save my signature on this phone for next time
-              </label>
-            )}
-
-            <div className="mt-5 flex gap-3">
-              {mode === "saved" ? (
-                <button className="btn btn-ghost" onClick={() => setMode("draw")} disabled={busy}>
-                  <PenLine className="h-4 w-4" /> Draw new
-                </button>
-              ) : (
-                <button className="btn btn-ghost" onClick={clear} disabled={busy || empty}>
-                  <Eraser className="h-4 w-4" /> Clear
-                </button>
-              )}
-              <button className="btn btn-primary flex-1" onClick={confirm} disabled={busy || !ready}>
-                {busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}
-                {busy ? "Submitting…" : "Confirm & submit"}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
+      {mode === "draw" && (
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+          <input type="checkbox" className="h-5 w-5" checked={remember} onChange={(e) => setRemember(e.target.checked)} disabled={busy} />
+          <span>
+            احفظ توقيعي على هذا الجوال
+            <span lang="en" className="en block text-[13px] text-ink-2">
+              Save it for next time
+            </span>
+          </span>
+        </label>
       )}
-    </AnimatePresence>
+
+      <div className="mt-4 flex gap-2.5">
+        <button className="btn btn-primary tap min-h-[54px] flex-1" onClick={confirm} disabled={busy || !ready}>
+          {busy && <LoaderCircle className="h-5 w-5 animate-spin" />}
+          {busy ? <Bi ar="جارٍ الإرسال" en="Submitting" /> : <Bi ar="تأكيد وإرسال" en="Confirm" />}
+        </button>
+        {mode === "saved" ? (
+          <button className="btn btn-ghost tap min-h-[54px]" onClick={() => setMode("draw")} disabled={busy}>
+            <PenLine className="h-5 w-5" /> توقيع جديد
+          </button>
+        ) : (
+          <button className="btn btn-ghost tap min-h-[54px]" onClick={clear} disabled={busy || empty}>
+            <Eraser className="h-5 w-5" /> مسح
+          </button>
+        )}
+      </div>
+    </Modal>
   );
 }
 

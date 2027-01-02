@@ -1,90 +1,135 @@
 "use client";
 
 import { useState } from "react";
+import { Bi } from "@/components/bi";
+import { Rise } from "@/components/motion";
 import type { Settings } from "@/lib/types";
-import { useToast } from "../admin-shell";
-import { api, PageTitle, useData } from "../use-data";
+import { useFeedback } from "../feedback";
+import { Field, LoadError, Page } from "../ui";
+import { api, useData } from "../use-data";
+
+const PASSWORD_MIN = 6;
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 export default function SettingsPage() {
-  const toast = useToast();
-  const { data } = useData<Settings>("/api/admin/settings");
-  const [form, setForm] = useState<{ en: string; ar: string; owner: string } | null>(null);
-  const [pw, setPw] = useState({ a: "", b: "" });
+  const { data, error } = useData<Settings>("/api/admin/settings");
+  return (
+    <Page ar="الإعدادات" en="Settings">
+      {error && !data && <LoadError />}
+      {!data && !error && <div className="skeleton h-96" />}
+      {data && (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-7">
+          <ReportHeader saved={data} />
+          <Password />
+        </div>
+      )}
+    </Page>
+  );
+}
 
-  if (data && !form) setForm({ en: data.header_en.join("\n"), ar: data.header_ar.join("\n"), owner: data.copyright_owner });
+function ReportHeader({ saved }: { saved: Settings }) {
+  const { ok, fail } = useFeedback();
+  const [ar, setAr] = useState(saved.header_ar.join("\n"));
+  const [en, setEn] = useState(saved.header_en.join("\n"));
+  const [owner, setOwner] = useState(saved.copyright_owner);
+  const [busy, setBusy] = useState(false);
 
-  async function saveHeader() {
-    if (!form) return;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
     try {
-      await api("/api/admin/settings", "PUT", {
-        header_en: form.en.split("\n").map((s) => s.trim()).filter(Boolean),
-        header_ar: form.ar.split("\n").map((s) => s.trim()).filter(Boolean),
-        copyright_owner: form.owner,
-      });
-      toast("Settings saved");
-    } catch (e) {
-      toast((e as Error).message, "error");
-    }
-  }
-
-  async function savePw() {
-    if (pw.a !== pw.b) return toast("Passwords don’t match", "error");
-    try {
-      await api("/api/admin/settings", "PUT", { new_password: pw.a });
-      setPw({ a: "", b: "" });
-      toast("Password changed");
-    } catch (e) {
-      toast((e as Error).message, "error");
+      await api("/api/admin/settings", "PUT", { header_en: lines(en), header_ar: lines(ar), copyright_owner: owner });
+      ok("حُفظت الإعدادات", "Settings saved");
+    } catch (x) {
+      fail(x);
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="max-w-3xl">
-      <PageTitle title="Settings" sub="Report header, copyright and admin password" />
-
-      <section className="glass p-5">
-        <p className="text-[17px] font-semibold">Report header</p>
-        <p className="mt-0.5 text-[13px] text-ink-3">Printed at the top of every PDF and Word export, one line per row.</p>
-        {form && (
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="label">English (left side)</label>
-              <textarea className="field" rows={4} value={form.en} onChange={(e) => setForm({ ...form, en: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Arabic (right side)</label>
-              <textarea className="field" dir="rtl" rows={4} value={form.ar} onChange={(e) => setForm({ ...form, ar: e.target.value })} />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label">Copyright owner</label>
-              <input className="field sm" value={form.owner} onChange={(e) => setForm({ ...form, owner: e.target.value })} />
-            </div>
-            <div className="sm:col-span-2">
-              <button className="btn btn-primary" onClick={saveHeader}>
-                Save
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="glass mt-4 p-5">
-        <p className="text-[17px] font-semibold">Admin password</p>
-        <p className="mt-0.5 text-[13px] text-ink-3">At least 6 characters. You’ll use it the next time you sign in.</p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <div>
-            <label className="label">New password</label>
-            <input type="password" autoComplete="new-password" className="field sm" value={pw.a} onChange={(e) => setPw({ ...pw, a: e.target.value })} />
-          </div>
-          <div>
-            <label className="label">Repeat</label>
-            <input type="password" autoComplete="new-password" className="field sm" value={pw.b} onChange={(e) => setPw({ ...pw, b: e.target.value })} />
-          </div>
-          <button className="btn btn-ghost h-[42px]" onClick={savePw} disabled={pw.a.length < 6}>
-            Change
-          </button>
+    <Rise>
+      <form onSubmit={save} className="glass p-5 sm:p-7">
+        <h2 className="section-title">
+          <Bi ar="ترويسة التقارير" en="Report header" />
+        </h2>
+        <p className="hint mb-5">تُطبع أعلى كل ملف PDF و Word، كل سطر في صف.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field ar="الجهة اليمنى بالعربي" en="Arabic, right side">
+            <textarea className="field" dir="rtl" rows={5} value={ar} onChange={(e) => setAr(e.target.value)} />
+          </Field>
+          <Field ar="الجهة اليسرى بالإنجليزي" en="English, left side">
+            <textarea className="field" dir="ltr" rows={5} value={en} onChange={(e) => setEn(e.target.value)} />
+          </Field>
+          <Field ar="صاحب الحقوق" en="Copyright owner" className="sm:col-span-2">
+            <input className="field sm" dir="auto" value={owner} onChange={(e) => setOwner(e.target.value)} />
+          </Field>
         </div>
-      </section>
-    </div>
+        <button className="btn btn-primary tap mt-5" disabled={busy}>
+          <Bi ar="حفظ" en="Save" />
+        </button>
+      </form>
+    </Rise>
+  );
+}
+
+function Password() {
+  const { ok, fail } = useFeedback();
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [busy, setBusy] = useState(false);
+  const differs = repeat.length > 0 && repeat !== password;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api("/api/admin/settings", "PUT", { new_password: password });
+      setPassword("");
+      setRepeat("");
+      ok("تغيّرت كلمة المرور", "Password changed");
+    } catch (x) {
+      fail(x);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Rise i={1}>
+      <form onSubmit={save} className="glass grid gap-4 p-5 sm:p-7">
+        <div>
+          <h2 className="section-title">
+            <Bi ar="كلمة مرور الإدارة" en="Admin password" />
+          </h2>
+          <p className="hint">{PASSWORD_MIN} أحرف على الأقل، وتُستخدم من الدخول القادم.</p>
+        </div>
+        <Field ar="الكلمة الجديدة" en="New password">
+          <input type="password" dir="ltr" autoComplete="new-password" className="field sm" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+        <Field ar="أعد كتابتها" en="Repeat it">
+          <input
+            type="password"
+            dir="ltr"
+            autoComplete="new-password"
+            className="field sm"
+            value={repeat}
+            aria-invalid={differs}
+            aria-describedby="repeat-note"
+            onChange={(e) => setRepeat(e.target.value)}
+          />
+        </Field>
+        <p id="repeat-note" role="status" className="min-h-6 text-[14.5px] font-semibold text-danger">
+          {differs && <Bi ar="الكلمتان غير متطابقتين" en="They don't match" className="justify-start!" />}
+        </p>
+        <button className="btn btn-primary tap" disabled={busy || password.length < PASSWORD_MIN || repeat !== password}>
+          <Bi ar="تغيير كلمة المرور" en="Change" />
+        </button>
+      </form>
+    </Rise>
   );
 }

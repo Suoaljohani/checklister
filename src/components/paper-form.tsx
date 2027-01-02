@@ -118,12 +118,15 @@ const Sheet = forwardRef<HTMLDivElement, PageProps & { compact: boolean; childre
   return (
     <div
       ref={ref}
+      // The paper form is an English document. Its language also picks the fonts for the ticks.
+      lang="en"
       style={{
         width: P.w,
         height: P.h,
         background: "#fff",
         color: "#111",
         fontFamily: serif,
+        lineHeight: 1.5,
         padding: landscape ? "30px 46px 26px" : "40px 52px 30px",
         boxSizing: "border-box",
         display: "flex",
