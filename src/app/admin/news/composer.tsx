@@ -10,6 +10,7 @@ import { DialogActions, Field, Group, Toggle } from "../ui";
 import { api } from "../use-data";
 import { PhotoEditor } from "./photo-editor";
 import { upload, videoInfo } from "./upload";
+import { newsBackground } from "@/lib/news-background";
 
 const COLORS = ["#0f766e", "#1691D0", "#283A83", "#7A5AF8", "#E0475B", "#04A67A", "#E9A23B"] as const;
 const MAX_VIDEO_MB = 50;
@@ -165,7 +166,7 @@ function Preview({ media, caption, bg, busy, cover, onCover, onPick }: PreviewPr
         onClick={onPick}
         disabled={busy}
         className="petal-shape tap focus-ring relative grid aspect-[9/14] w-full place-items-center overflow-hidden text-white [--r:34px] [--tight:10px]"
-        style={{ background: media ? "#0b3357" : bg }}
+        style={{ background: media ? "#0b3357" : newsBackground(bg) }}
         aria-label={media ? "تغيير الصورة أو الفيديو" : "إضافة صورة أو فيديو"}
       >
         {media?.kind === "image" && (

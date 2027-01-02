@@ -10,6 +10,7 @@ import { List, Row } from "../list";
 import { Empty, IconButton, LoadError, Page } from "../ui";
 import { api, useData } from "../use-data";
 import { Composer } from "./composer";
+import { newsBackground } from "@/lib/news-background";
 
 type Post = {
   id: string;
@@ -131,7 +132,7 @@ function Cover({ p }: { p: Post }) {
       )}
       {p.kind === "video" && !still && <video src={p.media_url} muted className="h-full w-full object-cover" />}
       {p.kind === "text" && (
-        <p dir="auto" className="grid h-full place-items-center p-4 text-center text-[15px] font-bold leading-relaxed" style={{ background: p.bg }}>
+        <p dir="auto" className="grid h-full place-items-center p-4 text-center text-[15px] font-bold leading-relaxed" style={{ background: newsBackground(p.bg) }}>
           <span className="line-clamp-6">{p.caption}</span>
         </p>
       )}

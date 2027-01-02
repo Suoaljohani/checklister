@@ -13,6 +13,7 @@ import { BACK, PageMotion } from "@/components/page-motion";
 import { Sculpture } from "@/components/star/sculpture";
 import { useLive } from "@/lib/use-live";
 import { cx } from "@/lib/utils";
+import { newsBackground } from "@/lib/news-background";
 
 type Post = {
   id: string;
@@ -256,7 +257,7 @@ function TextPost({ text, bg, near }: { text: string; bg: string; near: boolean 
   return (
     <div
       className="absolute inset-0"
-      style={{ background: `radial-gradient(120% 70% at 50% 0%, color-mix(in oklab, ${bg || "#0b6fb8"} 70%, #0b3357), #08294a 92%)` }}
+      style={{ background: newsBackground(bg) }}
     >
       {near && <Sculpture levels={FULL_STAR} bloom={false} width="560px" className="absolute -end-[24%] -top-[7%] w-[112%] opacity-35" />}
       <div className="absolute inset-x-0 bottom-36 top-20 grid place-items-center px-8">
