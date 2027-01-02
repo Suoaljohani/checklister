@@ -35,7 +35,6 @@ export function Dashboard() {
             departments={departments}
             current={slug}
             onPick={(s) => setSlug(s === slug ? undefined : s)}
-            width="min(86vw, 480px)"
             className="mx-auto w-full max-w-[400px] lg:max-w-[480px]"
           />
           <p className="tag glass mx-auto mt-5 flex w-fit px-4 py-1.5 font-medium text-ink-2 [--r:20px] [--tight:6px] max-lg:hidden">

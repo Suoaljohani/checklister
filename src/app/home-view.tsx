@@ -6,6 +6,7 @@ import { useNow } from "@/components/clock";
 import { Drop } from "@/components/drop";
 import { Icon } from "@/components/icon";
 import { Rise } from "@/components/motion";
+import { IntentLink } from "@/components/intent-link";
 import { NewsButton } from "@/components/news-button";
 import { FORWARD, PageMotion } from "@/components/page-motion";
 import { getLastDept, greeting, useStaff } from "@/components/staff";
@@ -28,9 +29,9 @@ export function HomeView() {
       <div data-page className="mx-auto w-full max-w-6xl px-4 sm:px-6">
         <StaffHeader>
           <NewsButton />
-          <Link href="/admin" className="btn btn-ghost btn-sm btn-icon tap" aria-label="دخول الإدارة">
+          <IntentLink href="/admin" className="btn btn-ghost btn-sm btn-icon tap" aria-label="دخول الإدارة">
             <UserRound className="h-5 w-5" strokeWidth={1.8} />
-          </Link>
+          </IntentLink>
         </StaffHeader>
 
         <main className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100svh-180px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:items-center lg:gap-x-10">
@@ -56,7 +57,7 @@ export function HomeView() {
             {deps?.length === 0 ? (
               <p className="glass my-10 p-6 text-center text-ink-2">لا توجد أقسام بعد. تضيفها الإدارة من لوحة التحكم.</p>
             ) : (
-              <StarNav departments={deps} width="min(92vw, 560px)" className="mx-auto w-full max-w-[460px] lg:max-w-[560px]" />
+              <StarNav departments={deps} className="mx-auto w-full max-w-[460px] lg:max-w-[560px]" />
             )}
           </div>
 

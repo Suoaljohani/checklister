@@ -36,7 +36,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       <div className="mx-auto w-[min(80vw,340px)]" {...handlers}>
         {/* Travels to its place on the dashboard once the password is accepted. */}
         <ViewTransition name="star" share="morph" default="none">
-          <Sculpture levels={PETALS.map((_, i) => (password.length > i ? 1 : 0))} width="min(80vw, 340px)" tilt={tilt} bloom />
+          <Sculpture levels={PETALS.map((_, i) => (password.length > i ? 1 : 0))} tilt={tilt} bloom />
         </ViewTransition>
       </div>
       <motion.form

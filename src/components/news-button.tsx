@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Clapperboard } from "lucide-react";
 import { useLive } from "@/lib/use-live";
 import { useStored } from "@/lib/use-stored";
+import { IntentLink } from "./intent-link";
 import { FORWARD } from "./page-motion";
 
 const SEEN = "chk_news_seen";
@@ -15,9 +15,9 @@ export function NewsButton() {
   if (!data?.count) return null;
   const fresh = data.latest > (seen ?? "");
   return (
-    <Link href="/news" transitionTypes={FORWARD} className="btn btn-ghost btn-sm btn-icon tap" aria-label={fresh ? "الأخبار، يوجد جديد" : "الأخبار"}>
+    <IntentLink href="/news" transitionTypes={FORWARD} className="btn btn-ghost btn-sm btn-icon tap" aria-label={fresh ? "الأخبار، يوجد جديد" : "الأخبار"}>
       <Clapperboard className="h-5 w-5" strokeWidth={1.8} />
       {fresh && <span className="absolute end-0.5 top-0.5 h-3 w-3 rounded-full bg-er ring-2 ring-white" aria-hidden />}
-    </Link>
+    </IntentLink>
   );
 }

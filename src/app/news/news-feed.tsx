@@ -259,7 +259,7 @@ function TextPost({ text, bg, near }: { text: string; bg: string; near: boolean 
       className="absolute inset-0"
       style={{ background: newsBackground(bg) }}
     >
-      {near && <Sculpture levels={FULL_STAR} bloom={false} width="560px" className="absolute -end-[24%] -top-[7%] w-[112%] opacity-35" />}
+      {near && <Sculpture levels={FULL_STAR} bloom={false} className="absolute -end-[24%] -top-[7%] w-[112%] opacity-35" />}
       <div className="absolute inset-x-0 bottom-36 top-20 grid place-items-center px-8">
         <p dir="auto" className="whitespace-pre-line text-[clamp(24px,7vw,32px)] font-bold leading-[1.6] [text-wrap:balance]">
           {text}
@@ -334,7 +334,7 @@ function Empty() {
   return (
     <div className="grid h-full place-items-center px-8 text-center">
       <div>
-        <Sculpture levels={[]} width="240px" className="mx-auto w-[240px]" />
+        <Sculpture levels={[]} className="mx-auto w-[240px]" />
         <p className="mt-4 text-[22px] font-bold">لا توجد أخبار بعد</p>
         <p className="mt-1 text-[16px]">ستظهر هنا صور القسم وأخباره.</p>
         <Link href="/" transitionTypes={BACK} className="btn btn-ghost tap mt-6 text-ink">

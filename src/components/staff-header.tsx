@@ -18,7 +18,7 @@ function HomeStar(home: Home) {
   return (
     <Link href="/" {...home} aria-label="الصفحة الرئيسية" className="tap focus-ring grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full">
       <ViewTransition name="star" share={shared("morph")} default="none">
-        <Sculpture levels={data?.departments.map(progress) ?? []} width="52px" className="w-[52px]" />
+        <Sculpture levels={data?.departments.map(progress) ?? []} className="w-[52px]" />
       </ViewTransition>
     </Link>
   );

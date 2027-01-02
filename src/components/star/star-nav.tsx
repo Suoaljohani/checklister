@@ -48,14 +48,12 @@ export function StarNav({
   departments,
   current,
   onPick,
-  width,
   className,
 }: {
   departments: Dep[] | null;
   current?: string;
   /** Choose a department here instead of going to its page. */
   onPick?: (slug: string) => void;
-  width: string;
   className?: string;
 }) {
   const [hot, setHot] = useState<number | null>(null);
@@ -82,7 +80,6 @@ export function StarNav({
                 levels={petals.map(progress)}
                 hot={hot}
                 active={active < 0 ? undefined : active}
-                width={width}
                 tilt={tilt}
                 bloom
               />

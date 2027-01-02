@@ -70,7 +70,7 @@ export function Success({
     >
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center px-4 pb-(--safe-b) pt-(--safe-t)">
         <motion.div initial={{ scale: reduce ? 1 : 0.9 }} animate={{ scale: 1 }} transition={{ duration: 0.8, ease: EASE }}>
-          <Sculpture levels={deps.map(progress)} active={index >= 0 && index < PETALS.length ? index : undefined} width="300px" className="mx-auto w-[min(70vw,300px)]" />
+          <Sculpture levels={deps.map(progress)} active={index >= 0 && index < PETALS.length ? index : undefined} className="mx-auto w-[min(70vw,300px)]" />
         </motion.div>
 
         <motion.div {...rise(0.25)} className="text-center">

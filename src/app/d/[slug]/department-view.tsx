@@ -69,7 +69,7 @@ export function DepartmentView() {
 
         <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10">
           {wide && (
-            <StarNav departments={departments} current={slug} width="560px" className="sticky top-24 col-start-2 row-start-1 mx-auto w-full max-w-[540px] self-start" />
+            <StarNav departments={departments} current={slug} className="sticky top-24 col-start-2 row-start-1 mx-auto w-full max-w-[540px] self-start" />
           )}
           <ViewTransition name="lists" share={{ "petal-beside": "dive", default: "none" }} default="none" onShare={diveShare}>
             <main data-lists className="col-start-1 row-start-1 pb-4 pt-2">
@@ -112,7 +112,7 @@ function Welcome({ star, levels, active, children }: { star: boolean; levels: nu
     <div className="mx-auto max-w-md lg:max-w-none">
       {star && (
         <ViewTransition name="star" share={shared("morph")} default="none">
-          <Sculpture levels={levels} active={petal} width="300px" className="mx-auto -mb-16 w-[min(74vw,300px)]" />
+          <Sculpture levels={levels} active={petal} className="mx-auto -mb-16 w-[min(74vw,300px)]" />
         </ViewTransition>
       )}
       <ViewTransition enter="sheet" exit="sheet" default="none">

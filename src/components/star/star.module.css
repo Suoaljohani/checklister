@@ -5,10 +5,17 @@
  */
 .stage {
   --eye: 1100;
+  --sheet: url("/star/layers-800.webp");
   position: relative;
   aspect-ratio: 1;
   perspective: calc(var(--eye) * 1px);
   touch-action: manipulation;
+}
+/* Phones and other sharp screens. */
+@media (min-resolution: 1.5dppx) {
+  .stage {
+    --sheet: url("/star/layers-1400.webp");
+  }
 }
 .scene,
 .plane {
@@ -25,6 +32,7 @@
 }
 .shadow {
   --z: -46;
+  background: url("/star/shadow-700.webp") center / 100% 100% no-repeat;
 }
 .dark {
   --z: 0;
@@ -40,13 +48,10 @@
   position: absolute;
   transition: transform 420ms var(--ease-out), opacity 300ms ease;
 }
-.piece img,
-.cover {
+.layer {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
+  background: var(--sheet) no-repeat;
 }
 .fill {
   transition: clip-path 900ms var(--ease-in-out);
@@ -72,8 +77,11 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
-  mask: var(--shape) center / 100% 100% no-repeat;
+  visibility: hidden;
+}
+.piece[data-hot="true"] .glint {
+  visibility: visible;
+  mask: var(--sheet) no-repeat;
 }
 .glint::after {
   content: "";
